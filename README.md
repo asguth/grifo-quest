@@ -73,8 +73,11 @@ acompanhando.
 3. Em **Config → Integrações**, cada peça opcional se instala em um clique: Ollama + modelo,
    Claude Code, voz (whisper.cpp) e a conexão MCP.
 
-> O Windows SmartScreen pode avisar "editor desconhecido" porque o instalador não tem
-> certificado pago. Clique em **Mais informações → Executar assim mesmo**.
+> Se o Windows SmartScreen mostrar "o Windows protegeu o computador", confira o editor em
+> **Mais informações**: nas versões assinadas aparece *SignPath Foundation*. Programas novos levam
+> um tempo para ganhar reputação no SmartScreen, então o aviso pode aparecer mesmo assim; baixando
+> pela página oficial de Releases, clique em **Executar assim mesmo**. Como os instaladores são
+> assinados: [CODE_SIGNING.md](CODE_SIGNING.md).
 
 O app vive na bandeja (perto do relógio). **Ctrl+Alt+Q** abre o lançamento rápido de questões
 de qualquer lugar: `30 22 lgpd fgv` = 30 questões, 22 certas, matéria LGPD, banca FGV.
@@ -197,8 +200,10 @@ cargo clippy --workspace --all-targets
 pnpm test                        # Vitest
 ```
 
-Publicar uma versão: `node scripts/release.mjs 0.2.0 "notas"` (gera o instalador assinado, o
-`latest.json` do updater e cria a Release no GitHub).
+Publicar uma versão: `node scripts/release.mjs 0.7.0 "notas"` confere a versão e envia a tag; o
+GitHub Actions compila, assina ([CODE_SIGNING.md](CODE_SIGNING.md)) e cria a Release com o
+`latest.json` do updater. Versão com sufixo (`0.7.0-beta.1`) sai como prerelease, fora do canal
+estável.
 
 ## Marca
 

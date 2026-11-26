@@ -1,0 +1,204 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Release oficial do Grifo Quest. Disparada por tag `vX.Y.Z` (estável) ou `vX.Y.Z-algo` (prerelease,
+# ex.: v0.7.0-beta.1). Crie a tag com `node scripts/release.mjs X.Y.Z "notas"`: a mensagem da tag
+# anotada vira as notas da Release.
+#
+# Ordem (a assinatura da SignPath vem antes de qualquer publicação):
+#   1. compila o app e o MCP sem empacotar;
+#   2. [SignPath] assina os .exe (app e MCP);
+#   3. empacota o instalador NSIS com os .exe já assinados;
+#   4. [SignPath] assina o instalador;
+#   5. assina o instalador final para o updater (.sig) e gera o latest.json com essa assinatura;
+#   6. cria a Release com o .exe, o .sig e o latest.json.
+#
+# A SignPath só lê artefatos do GitHub Actions: os passos 2 e 4 sobem os binários ainda não
+# assinados como artefato do workflow (retenção de 1 dia, nunca anexados à Release). Nada sem
+# assinatura vira download público.
+#
+# Pré-release não mexe no canal estável: o updater lê `releases/latest/download/latest.json` e o
+# GitHub nunca aponta `latest` para uma prerelease.
+
+name: release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  SIGNPATH_ON: ${{ vars.SIGNPATH_ENABLED == 'true' }}
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versão da tag
+        id: ver
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::tag fora do formato vX.Y.Z[-pre]: $tag"; exit 1
+          fi
+          for f in package.json src-tauri/tauri.conf.json; do
+            v=$(node -p "require('./$f').version")
+            [ "$v" = "$version" ] || { echo "::error::$f está em $v, a tag é $version"; exit 1; }
+          done
+          for f in src-tauri/Cargo.toml mcp-server/Cargo.toml; do
+            v=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$f" | head -1)
+            [ "$v" = "$version" ] || { echo "::error::$f está em $v, a tag é $version"; exit 1; }
+          done
+          pre=false; [[ "$version" == *-* ]] && pre=true
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$pre" >> "$GITHUB_OUTPUT"
+          echo "asset=Grifo-Quest_${version}_x64-setup.exe" >> "$GITHUB_OUTPUT"
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release
+
+      - name: Dependências
+        run: pnpm install --frozen-lockfile
+
+      # A chave publicável do Supabase é pública por natureza (vai dentro de todo instalador); ela
+      # fica em secret só para não ficar escrita no repositório. Veja CODE_SIGNING.md.
+      - name: cloud.env
+        env:
+          CLOUD_URL: ${{ secrets.CLOUD_URL }}
+          CLOUD_PUBLISHABLE_KEY: ${{ secrets.CLOUD_PUBLISHABLE_KEY }}
+        run: |
+          [ -n "$CLOUD_URL" ] && [ -n "$CLOUD_PUBLISHABLE_KEY" ] || { echo "::error::faltam os secrets CLOUD_URL e CLOUD_PUBLISHABLE_KEY"; exit 1; }
+          case "$CLOUD_PUBLISHABLE_KEY" in sb_publishable_*) ;; *) echo "::error::CLOUD_PUBLISHABLE_KEY precisa ser a chave publicável (sb_publishable_...)"; exit 1;; esac
+          printf 'GRIFO_SUPABASE_URL=%s\nGRIFO_SUPABASE_KEY=%s\n' "$CLOUD_URL" "$CLOUD_PUBLISHABLE_KEY" > src-tauri/cloud.env
+
+      - name: Compilar (sem empacotar)
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm tauri build --no-bundle
+
+      - name: Binários para assinar
+        if: env.SIGNPATH_ON == 'true'
+        run: |
+          mkdir -p unsigned-bin
+          cp target/release/grifo-quest.exe unsigned-bin/
+          cp src-tauri/binaries/grifo-quest-mcp-x86_64-pc-windows-msvc.exe unsigned-bin/
+      - name: Subir binários para a SignPath
+        id: up-bin
+        if: env.SIGNPATH_ON == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-binaries
+          path: unsigned-bin/
+          retention-days: 1
+          if-no-files-found: error
+      - name: SignPath (binários)
+        if: env.SIGNPATH_ON == 'true'
+        uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_BINARIES || 'binaries' }}
+          github-artifact-id: ${{ steps.up-bin.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-bin
+      - name: Trocar pelos binários assinados
+        if: env.SIGNPATH_ON == 'true'
+        run: |
+          cp signed-bin/grifo-quest.exe target/release/grifo-quest.exe
+          cp signed-bin/grifo-quest-mcp-x86_64-pc-windows-msvc.exe src-tauri/binaries/grifo-quest-mcp-x86_64-pc-windows-msvc.exe
+
+      - name: Empacotar o instalador
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          pnpm tauri bundle --bundles nsis
+          mkdir -p publish
+          cp "target/release/bundle/nsis/Grifo Quest_${{ steps.ver.outputs.version }}_x64-setup.exe" "publish/${{ steps.ver.outputs.asset }}"
+
+      - name: Subir instalador para a SignPath
+        id: up-setup
+        if: env.SIGNPATH_ON == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer
+          path: publish/${{ steps.ver.outputs.asset }}
+          retention-days: 1
+          if-no-files-found: error
+      - name: SignPath (instalador)
+        if: env.SIGNPATH_ON == 'true'
+        uses: signpath/github-action-submit-signing-request@v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_INSTALLER || 'installer' }}
+          github-artifact-id: ${{ steps.up-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-setup
+      - name: Trocar pelo instalador assinado
+        if: env.SIGNPATH_ON == 'true'
+        run: cp "signed-setup/${{ steps.ver.outputs.asset }}" "publish/${{ steps.ver.outputs.asset }}"
+
+      # O .sig do updater tem de ser do arquivo final (já assinado pela SignPath): assina de novo aqui.
+      - name: Assinatura do updater
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          rm -f "publish/${{ steps.ver.outputs.asset }}.sig"
+          pnpm tauri signer sign "publish/${{ steps.ver.outputs.asset }}"
+          test -s "publish/${{ steps.ver.outputs.asset }}.sig"
+
+      - name: Notas e latest.json
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          ASSET: ${{ steps.ver.outputs.asset }}
+        run: |
+          git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          git tag -l --format='%(contents)' "${GITHUB_REF_NAME}" | sed '/^-----BEGIN PGP/,$d' > publish/notes.md
+          [ -s publish/notes.md ] || echo "Grifo Quest ${VERSION}" > publish/notes.md
+          node scripts/latest-json.mjs "$VERSION" "publish/$ASSET.sig" "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/$ASSET" publish/notes.md > publish/latest.json
+          cat publish/latest.json
+
+      - name: Criar a Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ steps.ver.outputs.asset }}
+        run: |
+          if [ "${{ steps.ver.outputs.prerelease }}" = "true" ]; then
+            channel=(--prerelease --latest=false)
+          else
+            channel=(--latest)
+          fi
+          gh release create "${GITHUB_REF_NAME}" "publish/$ASSET" "publish/$ASSET.sig" publish/latest.json \
+            --title "Grifo Quest ${{ steps.ver.outputs.version }}" --notes-file publish/notes.md "${channel[@]}"
