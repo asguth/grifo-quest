@@ -59,7 +59,14 @@ pub async fn cloud_backups(state: State<'_, AccountState>) -> AppResult<Vec<Clou
 #[tauri::command]
 #[specta::specta]
 pub async fn cloud_backup_now(state: State<'_, AccountState>, pool: State<'_, SqlitePool>) -> AppResult<CloudBackup> {
-    cloud_backup::upload(&pool, &state).await
+    cloud_backup::upload(&pool, &state, cloud_backup::BackupKind::Manual).await
+}
+
+/// Avisos antes de restaurar (outro PC, mais antigo que o banco local, versão mais nova do app).
+#[tauri::command]
+#[specta::specta]
+pub async fn cloud_restore_check(app: tauri::AppHandle, state: State<'_, AccountState>, name: String) -> AppResult<cloud_backup::RestoreCheck> {
+    cloud_backup::restore_check(&app, &state, &name).await
 }
 
 /// Baixa e restaura um backup da nuvem (guarda o atual antes; o app reinicia).

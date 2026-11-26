@@ -18,6 +18,8 @@ export const commands = {
 	cloudBackupNow: (options?: InvokeOptions) => __TAURI_INVOKE<CloudBackup_Serialize>("cloud_backup_now", undefined, options),
 	/**  Baixa e restaura um backup da nuvem (guarda o atual antes; o app reinicia). */
 	cloudRestore: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("cloud_restore", { name }, options),
+	/**  Avisos antes de restaurar (outro PC, mais antigo que o banco local, versão mais nova do app). */
+	cloudRestoreCheck: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<RestoreCheck_Serialize>("cloud_restore_check", { name }, options),
 	cloudDeleteBackup: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("cloud_delete_backup", { name }, options),
 	/**  Avisos do dev para todo mundo (com ou sem conta). */
 	announcements: (options?: InvokeOptions) => __TAURI_INVOKE<Announcement[]>("announcements", undefined, options),
@@ -371,6 +373,9 @@ export type BackupFile = {
 	kb: number,
 };
 
+/**  Quem pediu o backup (o servidor limita por dia: 1 automático e 3 manuais). */
+export type BackupKind = "auto" | "manual";
+
 /**  Rascunho de cartão (a IA sugere; a pessoa revisa antes de salvar). */
 export type CardDraft = {
 	front: string,
@@ -498,6 +503,11 @@ export type CloudBackup_Deserialize = {
 	kb: number,
 	/**  ISO 8601 (vem do servidor). */
 	created_at?: string | null,
+	/**  auto | manual (backups antigos, sem o sufixo, contam como manual). */
+	kind: BackupKind,
+	/**  Nome do PC que enviou ("" nos backups antigos). */
+	device: string,
+	app_version?: string | null,
 };
 
 export type CloudBackup_Serialize = {
@@ -506,6 +516,11 @@ export type CloudBackup_Serialize = {
 	kb: number,
 	/**  ISO 8601 (vem do servidor). */
 	created_at: string | null,
+	/**  auto | manual (backups antigos, sem o sufixo, contam como manual). */
+	kind: BackupKind,
+	/**  Nome do PC que enviou ("" nos backups antigos). */
+	device: string,
+	app_version: string | null,
 };
 
 /**  Saldo depois de uma resposta (o menu atualiza sem perguntar ao servidor). */
@@ -1310,6 +1325,35 @@ export type QuickLogResult_Serialize = {
 	xp_gained: number,
 	/**  XP de missões concluídas por este lançamento. */
 	mission_xp: number,
+};
+
+/**  O que o app sabe antes de restaurar (a tela pede confirmação quando há aviso). */
+export type RestoreCheck = RestoreCheck_Serialize | RestoreCheck_Deserialize;
+
+/**  O que o app sabe antes de restaurar (a tela pede confirmação quando há aviso). */
+export type RestoreCheck_Deserialize = {
+	name: string,
+	device: string,
+	created_at?: string | null,
+	/**  Veio de outro PC: o banco deste PC vai ser substituído pelo daquele. */
+	other_device: boolean,
+	/**  O banco deste PC mudou depois desse backup: o que foi feito depois se perde. */
+	older_than_local: boolean,
+	/**  Esquema mais novo que o deste app: não dá para restaurar sem atualizar. */
+	newer_schema: boolean,
+};
+
+/**  O que o app sabe antes de restaurar (a tela pede confirmação quando há aviso). */
+export type RestoreCheck_Serialize = {
+	name: string,
+	device: string,
+	created_at: string | null,
+	/**  Veio de outro PC: o banco deste PC vai ser substituído pelo daquele. */
+	other_device: boolean,
+	/**  O banco deste PC mudou depois desse backup: o que foi feito depois se perde. */
+	older_than_local: boolean,
+	/**  Esquema mais novo que o deste app: não dá para restaurar sem atualizar. */
+	newer_schema: boolean,
 };
 
 export type ReviewItem = {

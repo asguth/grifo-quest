@@ -11,9 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SignIn } from "@/features/settings/Account";
+import { CloudRestoreList } from "@/features/settings/CloudRestore";
 import { Integrations } from "@/features/settings/Integrations";
 import { ExamForm, toggleFollow, useContestSearch, useExams, useNextExam } from "@/features/world/exams";
-import { commands, type AccountStatus, type Contest_Serialize as Contest, type PomodoroConfig, type Profile_Serialize as Profile } from "@/lib/bindings";
+import { commands, type AccountStatus, type CloudBackup, type Contest_Serialize as Contest, type PomodoroConfig, type Profile_Serialize as Profile } from "@/lib/bindings";
 import { hours as fmtHours, plural } from "@/lib/format";
 import { emit } from "@/lib/bus";
 import { forgetCloudAccess } from "@/lib/cloud";
@@ -159,7 +160,13 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
                       forgetCloudAccess();
                       emit("account");
                       sfx("success");
-                      void go(1);
+                      // já tem backup na nuvem (PC novo, formatou): fica aqui para oferecer a restauração
+                      commands.cloudBackups().then(
+                        (list) => {
+                          if (list.length === 0) void go(1);
+                        },
+                        () => void go(1),
+                      );
                     }}
                   />
                 )}
@@ -250,12 +257,34 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
 function AccountStep({ status, onSignedIn }: { status: AccountStatus; onSignedIn: (s: AccountStatus) => void }) {
   if (status.signed_in) {
     return (
-      <p className="flex items-center gap-2 rounded-xl bg-success/10 px-4 py-3 text-sm text-success">
-        <Check className="size-4" /> Você entrou como <b>{status.email}</b>. Pode continuar.
-      </p>
+      <div className="space-y-4">
+        <p className="flex items-center gap-2 rounded-xl bg-success/10 px-4 py-3 text-sm text-success">
+          <Check className="size-4" /> Você entrou como <b>{status.email}</b>. Pode continuar.
+        </p>
+        <RestoreOffer />
+      </div>
     );
   }
   return <SignIn bare onDone={onSignedIn} />;
+}
+
+/** Instalação nova de quem já usa o Grifo: restaurar o backup da nuvem pula o resto do assistente
+ *  (o banco restaurado já diz que o assistente foi feito). */
+function RestoreOffer() {
+  const [list, setList] = useState<CloudBackup[] | null>(null);
+  useEffect(() => {
+    commands.cloudBackups().then(setList, () => setList([]));
+  }, []);
+  if (!list || list.length === 0) return null;
+  return (
+    <div className="space-y-2 rounded-xl border border-border p-4">
+      <p className="text-sm font-medium">Já usa o Grifo Quest em outro PC?</p>
+      <p className="text-xs text-muted-foreground">
+        Restaure seu backup da nuvem e o app abre com tudo como estava (matérias, histórico, XP). Ou continue o assistente para começar do zero.
+      </p>
+      <CloudRestoreList list={list.slice(0, 3)} />
+    </div>
+  );
 }
 
 function Field({ label, id, children }: { label: string; id?: string; children: ReactNode }) {

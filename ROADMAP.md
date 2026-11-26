@@ -77,6 +77,7 @@ Um instalador só para todos: a nuvem vai dentro do app e é a conta com assinat
 - **Release no CI**: tag `vX.Y.Z` → GitHub Actions compila, assina na SignPath (quando aprovada), refaz o `.sig` do updater e publica; `-beta.N` sai como prerelease fora do canal estável. `release.mjs` só cria a tag (`--local` para emergência). Política em `CODE_SIGNING.md`.
 - **Moedas (servidor)**: planos (Escudeiro mensal R$ 19,90 / anual R$ 149, Ancestral fundador R$ 99 com 100 vagas), assinaturas `trial/active/grace/canceled/expired`, teste grátis de 7 dias com 1.500 moedas, livro-razão com reserva (pior caso) e liquidação (custo real, `ceil`), tetos diários do usuário e global, chave geral `ia_nuvem_ligada`. Testado num Postgres real (concorrência, idempotência, conservação) no `grifo-cloud/tests`.
 - **IA na nuvem (servidor)**: Edge Function `ai` no grifo-cloud: confere o login, reserva, chama o Gemini (Lite/Flash, raciocínio desligado) e liquida pelo uso real; erros com tipo, nada cobrado quando o provedor falha, 30 pedidos por minuto. Trocar de provedor = novo adaptador + `ai_models.provider`. Modelos: Gemini 3.5 Flash-Lite (Econômico) e 3.6 Flash (Caprichado; o Google fechou o 2.5 para contas novas). O app manda o nível, o servidor escolhe o modelo.
+- **Backup na nuvem endurecido**: regras no servidor (50 MB, 5 versões, 1 automático e 3 manuais por dia, só assinante grava, o dono lê por 30 dias depois do fim e um job apaga), metadados com SHA-256, nome do PC e versão do esquema; restauração avisa quando o backup é de outro PC ou mais antigo que o banco local e recusa backup de versão mais nova; restaurar direto no assistente de uma instalação limpa; testes ponta a ponta (enviar → apagar → restaurar → mesmas contagens e hash; instalação limpa abre sem o assistente).
 - **IA na nuvem no app**: rota "Nuvem do Grifo" (Config → IA, só logado) com nível Econômico/Caprichado e tabela de custo em moedas lida do servidor; Automático = Ollama → Claude/ChatGPT da pessoa → nuvem do Grifo (só com plano); pré-geração de questões e tarefas de fundo nunca gastam moedas; **Sala de aula sem placa de vídeo** (alunos e avaliador pela nuvem ou pelas assinaturas); saldo no menu e em Config → Conta com histórico; aviso do Grifinho com botão (Assinar, Usar o Econômico, Entrar); "visto por último" para a retenção.
 
 ### 0.2.3 (nov/2026)
@@ -168,6 +169,11 @@ Quando um for resolvido, apague a linha.
 - `mcp-server`: SQL repetido do app (crate comum se divergir).
 - IDs `i32` (specta proíbe `i64`).
 - Acessibilidade: contraste AA testado só nos temas prontos; sem auditoria com leitor de tela.
+
+### Nuvem
+- `cloud_backup.rs`: backup é do banco inteiro; acima de 50 MB comprimido o app recusa (só o backup no PC). Sem sincronização entre PCs.
+- `backup-retention`: avisos por e-mail (fim da assinatura e 7 dias antes de apagar) só listados até o SMTP da Fase 7.
+- `grifo_cloud.rs`: banco do servidor fora do ar 3 vezes depois da resposta do provedor = custo absorvido (a pessoa recebe o texto).
 
 ### Build
 - `src-tauri/build.rs`: em debug, sem o binário do MCP, cria um placeholder vazio (os testes rodam; `tauri dev/build` trocam pelo real).

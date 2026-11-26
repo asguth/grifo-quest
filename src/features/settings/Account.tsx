@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { CloudDownload, CloudUpload, Loader2, LogIn, LogOut, Palette, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { CloudUpload, Loader2, LogIn, LogOut, Palette, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { Mascot } from "@/components/Mascot";
 import { PersonPhoto } from "@/components/PersonPhoto";
 import { TierBadge } from "@/components/TierBadge";
@@ -17,6 +17,7 @@ import { ago, formatDate } from "@/lib/format";
 import { getFlag, saveFlag } from "@/lib/prefs";
 import { useAccount } from "@/lib/access";
 import { AdminPanel, useIsAdmin } from "./AdminPanel";
+import { backupDate, CloudRestoreList } from "./CloudRestore";
 import { breathe } from "@/lib/motion";
 import { cn, errorMessage, warn } from "@/lib/utils";
 
@@ -161,30 +162,24 @@ function CoinsCard({ coins }: { coins: number }) {
   );
 }
 
-/** `grifo-2026-11-25-120000.db.gz` → data ISO (UTC) para mostrar quando o servidor não manda `created_at`. */
-function backupDate(b: CloudBackup): string | null {
-  if (b.created_at) return b.created_at;
-  const m = /^grifo-(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})(\d{2})/.exec(b.name);
-  return m ? `${m[1]}T${m[2]}:${m[3]}:${m[4]}Z` : null;
-}
 
 /** Nuvem: backup automático diário, backup na hora e restaurar de outro PC. */
 function CloudData({ active, checking }: { active: boolean; checking: boolean }) {
   const [auto, setAuto] = useState(true);
   const [list, setList] = useState<CloudBackup[] | null>(null);
-  const [busy, setBusy] = useState<"up" | string | null>(null);
-  const [confirm, setConfirm] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const load = () => void commands.cloudBackups().then(setList, (e) => (setList([]), warn("listar backups da nuvem", e)));
   useEffect(() => {
     void getFlag("cloud_backup", true).then(setAuto);
   }, []);
+  // sem plano também: os backups ficam 30 dias depois do fim da assinatura e o dono ainda restaura
   useEffect(() => {
-    if (active) load();
-  }, [active]);
+    if (!checking) load();
+  }, [checking]);
 
   async function backupNow() {
-    setBusy("up");
+    setBusy(true);
     try {
       const b = await commands.cloudBackupNow();
       toast(`Backup enviado (${b.kb.toLocaleString("pt-BR")} KB)`, "success");
@@ -192,18 +187,7 @@ function CloudData({ active, checking }: { active: boolean; checking: boolean })
     } catch (e) {
       toastError(e);
     } finally {
-      setBusy(null);
-    }
-  }
-
-  async function restore(name: string) {
-    setBusy(name);
-    try {
-      await commands.cloudRestore(name);
-    } catch (e) {
-      toastError(e);
-      setBusy(null);
-      setConfirm(null);
+      setBusy(false);
     }
   }
 
@@ -220,16 +204,18 @@ function CloudData({ active, checking }: { active: boolean; checking: boolean })
             {checking
               ? "Conferindo o seu plano…"
               : !active
-                ? "O backup na nuvem vem com qualquer plano. Sem plano, use o backup no PC (Configurações → Sistema)."
+                ? list && list.length > 0
+                  ? "Sua assinatura terminou: os backups ficam aqui por 30 dias depois do fim e dá para restaurar. Depois são apagados."
+                  : "O backup na nuvem vem com qualquer plano. Sem plano, use o backup no PC (Configurações → Sistema)."
                 : last
-                  ? `Último backup ${ago(backupDate(last))}. A nuvem guarda os 5 mais recentes.`
+                  ? `Último backup ${ago(backupDate(last))}. A nuvem guarda os 5 mais recentes (até 50 MB cada; 1 automático e 3 manuais por dia).`
                   : list
                     ? "Nenhum backup ainda. Faça o primeiro agora."
                     : "Lendo os backups…"}
           </p>
         </div>
         <Button variant="secondary" disabled={!active || !!busy} onClick={() => void backupNow()}>
-          {busy === "up" ? <Loader2 className="animate-spin" /> : <CloudUpload />} Fazer backup agora
+          {busy ? <Loader2 className="animate-spin" /> : <CloudUpload />} Fazer backup agora
         </Button>
       </div>
 
@@ -249,36 +235,13 @@ function CloudData({ active, checking }: { active: boolean; checking: boolean })
         />
       </label>
 
-      {active && list && list.length > 0 && (
-        <details className="text-sm">
+      {list && list.length > 0 && (
+        <details className="text-sm" open={!active}>
           <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Restaurar da nuvem (novo PC ou depois de formatar)</summary>
           <p className="mt-2 text-xs text-muted-foreground">O estado atual fica guardado como “antes-de-restaurar” em Documentos › Grifo Quest › backups. Depois o app reinicia.</p>
-          <ul className="mt-2 space-y-1.5">
-            {list.map((b) => (
-              <li key={b.name} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm">{formatDate(backupDate(b))}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {ago(backupDate(b))} · {b.kb.toLocaleString("pt-BR")} KB
-                  </span>
-                </span>
-                {confirm === b.name ? (
-                  <>
-                    <Button size="sm" variant="destructive" disabled={!!busy} onClick={() => void restore(b.name)}>
-                      {busy === b.name && <Loader2 className="animate-spin" />} Confirmar (reinicia)
-                    </Button>
-                    <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => setConfirm(null)}>
-                      Cancelar
-                    </Button>
-                  </>
-                ) : (
-                  <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => setConfirm(b.name)}>
-                    <CloudDownload /> Restaurar
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
+          <div className="mt-2">
+            <CloudRestoreList list={list} />
+          </div>
         </details>
       )}
     </section>
@@ -289,8 +252,8 @@ function Perks() {
   return (
     <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
       <Perk icon={<Users className="size-4" />} title="Comunidade" text="Fórum por concurso, amigos e mensagens." />
-      <Perk icon={<Sparkles className="size-4" />} title="IA na nuvem" text="Sem precisar de placa de vídeo." soon />
-      <Perk icon={<CloudUpload className="size-4" />} title="Backup" text="Seus estudos salvos na nuvem." soon />
+      <Perk icon={<Sparkles className="size-4" />} title="IA na nuvem" text="Sem precisar de placa de vídeo." />
+      <Perk icon={<CloudUpload className="size-4" />} title="Backup" text="Seus estudos salvos na nuvem." />
       <Perk icon={<Palette className="size-4" />} title="Skins" text="Visuais novos para o Grifinho." soon />
     </ul>
   );
