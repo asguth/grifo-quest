@@ -21,6 +21,9 @@ import {
 } from "@/lib/bindings";
 import { emit, useAppEvent } from "@/lib/bus";
 import { getFlag, saveFlag } from "@/lib/prefs";
+import { useAccount } from "@/lib/access";
+import { autoExplanation, routeOptions } from "@/lib/cloudAi";
+import { CloudAiCard } from "./CloudAi";
 import { QUICK_LOG_SHORTCUT } from "@/lib/rules";
 import { setSoundEnabled, setSoundVolume, sfx, soundEnabled, soundVolume } from "@/lib/sound";
 import {
@@ -489,20 +492,10 @@ function ModelPicker({ id, value, gpu, onChange }: { id: string; value: string; 
   );
 }
 
-/** Opções de rota: Ollama só com placa de vídeo, nuvem só com chave (e a atual sempre, para não sumir). */
-function routeOptions(local: boolean, clouds: CloudStatus[], current: Route): [Route, string][] {
-  const all: [Route, string][] = [
-    ...(local ? ([["auto", "Automático"], ["ollama", "Ollama"]] as [Route, string][]) : []),
-    ["claude", "Claude"],
-    ["chatgpt", "ChatGPT"],
-    ...clouds.filter((c) => c.has_key).map((c) => [c.id, c.label] as [Route, string]),
-  ];
-  if (!all.some(([v]) => v === current)) all.push([current, current === "auto" ? "Automático" : current]);
-  return all;
-}
-
 function Ai() {
   const { cfg, setCfg, save, status } = useAppConfig();
+  const account = useAccount();
+  const grifo = account.available && account.signedIn;
   const [gpu, setGpu] = useState<GpuInfo | null>(null);
   const [clouds, setClouds] = useState<CloudStatus[]>([]);
   useEffect(() => {
@@ -520,7 +513,7 @@ function Ai() {
         <Card title="IA local (Ollama)">
           <p className="text-sm text-muted-foreground">
             <b className="text-foreground">Serviço indisponível</b> neste computador: nenhuma placa de vídeo dedicada com 4 GB ou mais
-            {gpu.name ? ` (achei: ${gpu.name})` : ""}. Todas as tarefas de IA usam o Claude.
+            {gpu.name ? ` (achei: ${gpu.name})` : ""}. As tarefas de IA vão para o Claude, o ChatGPT ou a nuvem do Grifo (veja abaixo).
           </p>
         </Card>
       )}
@@ -567,8 +560,8 @@ function Ai() {
       )}
       <Card title="Quem faz cada tarefa">
         <p className="text-xs text-muted-foreground">
-          {local ? "Automático = Ollama, e o Claude só se o Ollama estiver fora do ar. " : ""}
-          Claude e ChatGPT usam a sua assinatura (conecte em Integrações). IAs por chave de API aparecem aqui depois de salvar a chave.
+          {autoExplanation(local, grifo)} Claude e ChatGPT usam a sua assinatura (conecte em Integrações). IAs por chave de API aparecem
+          aqui depois de salvar a chave.
           O rastreador de concursos sempre usa o Claude (precisa de busca na internet).
         </p>
         {(
@@ -579,10 +572,12 @@ function Ai() {
         ).map(([key, label]) => (
           <div key={key} className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>{label}</span>
-            <Segmented label={label} value={cfg[key]} onChange={(v) => setCfg({ ...cfg, [key]: v })} options={routeOptions(local, clouds, cfg[key])} />
+            <Segmented label={label} value={cfg[key]} onChange={(v) => setCfg({ ...cfg, [key]: v })} options={routeOptions({ local, grifo, keys: clouds.filter((c) => c.has_key).map((c) => [c.id, c.label] as [Route, string]) }, cfg[key])}
+            />
           </div>
         ))}
       </Card>
+      {grifo && <CloudAiCard account={account} />}
       <Card title="Claude Code (rastreador, Grifo e avaliador opcional)">
         <div className="space-y-1">
           <Label htmlFor="claude-cli">Comando do Claude CLI</Label>

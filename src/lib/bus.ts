@@ -23,6 +23,8 @@ type AppEvents = {
   settingsTab: string;
   /** Aviso do time publicado agora (quem publicou vê na hora). */
   announcements: undefined;
+  /** Moedas disponíveis depois de uma resposta da nuvem do Grifo. */
+  coins: number;
 };
 
 type Name = keyof AppEvents;

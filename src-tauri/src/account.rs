@@ -76,13 +76,25 @@ pub struct CloudAccess {
 /// Assinatura de quem está logado (lida do servidor: `my_plan`).
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct Plan {
-    /// Comunidade e backup liberados.
+    /// Comunidade, backup e IA na nuvem liberados.
     pub active: bool,
+    /// Selo: escudeiro | ancestral.
     pub plan: Option<String>,
-    /// active | trialing | past_due | canceled
+    /// Plano comprado: escudeiro_mensal | escudeiro_anual | ancestral.
+    #[serde(default)]
+    pub plan_id: Option<String>,
+    /// trial | active | grace | canceled | expired
     pub status: Option<String>,
-    /// ISO 8601, fim do período pago.
+    /// ISO 8601, fim do período pago (ou do teste grátis).
     pub current_period_end: Option<String>,
+    #[serde(default)]
+    pub trial: bool,
+    /// Selo de fundador (permanente).
+    #[serde(default)]
+    pub fundador: bool,
+    /// Moedas disponíveis (saldo − reservas abertas).
+    #[serde(default)]
+    pub saldo_moedas: i32,
 }
 
 /// Aviso do dev para todos que usam o app (popup ao abrir).
@@ -291,7 +303,26 @@ impl AccountState {
     async fn start(&self, s: Session) -> AppResult<AccountStatus> {
         store(&s.saved)?;
         *self.0.lock().await = Some(s);
-        self.status().await
+        crate::ai::forget_available();
+        let status = self.status().await;
+        self.touch_last_seen().await;
+        status
+    }
+
+    /// "Visto hoje" para a retenção por turma (o servidor grava no máximo uma vez por dia).
+    pub async fn touch_last_seen(&self) {
+        let Ok(a) = self.access().await else { return };
+        let res = sys::http()
+            .post(format!("{URL}/rest/v1/rpc/touch_last_seen"))
+            .timeout(TIMEOUT)
+            .header("apikey", KEY)
+            .bearer_auth(&a.token)
+            .json(&json!({}))
+            .send()
+            .await;
+        if let Err(e) = res.and_then(reqwest::Response::error_for_status) {
+            eprintln!("visto por último: {e}");
+        }
     }
 
     /// Token válido para a API, renovando se preciso.
@@ -360,13 +391,44 @@ impl AccountState {
             // sem internet a sessão expira sozinha no servidor; aqui ela some de qualquer jeito
             let _ = auth_post("logout?scope=local", Value::Null, Some(&s.access_token)).await;
         }
+        crate::ai::forget_available();
         forget()
     }
+}
+
+/// "Visto por último" ao abrir o app logado e a cada 6 h (quem deixa o app aberto na bandeja por dias).
+pub fn spawn_presence(app: tauri::AppHandle) {
+    use tauri::Manager;
+    if !ENABLED {
+        return;
+    }
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(30)).await;
+        loop {
+            let state = app.state::<AccountState>();
+            if matches!(state.status().await, Ok(s) if s.signed_in) {
+                state.touch_last_seen().await;
+            }
+            tokio::time::sleep(Duration::from_secs(6 * 3600)).await;
+        }
+    });
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plan_from_old_and_new_server() {
+        // servidor antigo (sem os campos novos) continua lendo
+        let old: Plan = serde_json::from_str(r#"{"active":true,"plan":"escudeiro","status":"trialing","current_period_end":null}"#).expect("antigo");
+        assert!(old.active && !old.trial && old.saldo_moedas == 0);
+        let new: Plan = serde_json::from_str(
+            r#"{"active":true,"plan":"escudeiro","plan_id":"escudeiro_mensal","status":"trial","current_period_end":"2026-12-03T00:00:00Z","trial":true,"fundador":false,"saldo_moedas":1498}"#,
+        )
+        .expect("novo");
+        assert_eq!((new.trial, new.saldo_moedas, new.plan_id.as_deref()), (true, 1498, Some("escudeiro_mensal")));
+    }
 
     #[test]
     fn email_is_trimmed_and_checked() {

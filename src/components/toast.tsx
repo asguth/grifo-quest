@@ -25,9 +25,13 @@ function dismiss(id: number) {
  * com botão de ação (ex.: "Ver resposta"), 10 s.
  */
 export function toast(text: string, kind: ToastKind = "info", action?: ToastAction) {
+  // O mesmo aviso não aparece duas vezes (ex.: o erro da tela e o aviso da nuvem com botão): fica o
+  // que tem botão.
+  const same = toasts.find((t) => t.text === text);
+  if (same && (same.action || !action)) return;
   const id = nextId++;
   if (kind !== "info") sfx(kind);
-  toasts = [...toasts.slice(-3), { id, kind, text, action }];
+  toasts = [...toasts.filter((t) => t !== same).slice(-3), { id, kind, text, action }];
   emit();
   setTimeout(() => dismiss(id), action ? 10_000 : kind === "error" ? 6000 : 3000);
 }

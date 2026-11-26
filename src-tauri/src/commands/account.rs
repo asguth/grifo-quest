@@ -69,6 +69,20 @@ pub async fn cloud_restore(app: tauri::AppHandle, state: State<'_, AccountState>
     cloud_backup::restore(&app, &pool, &state, &name).await
 }
 
+/// Preço em moedas de cada tarefa na IA na nuvem do Grifo (não precisa de conta).
+#[tauri::command]
+#[specta::specta]
+pub async fn cloud_ai_info() -> AppResult<crate::grifo_cloud::CloudAiInfo> {
+    crate::grifo_cloud::info().await
+}
+
+/// Últimos usos da IA na nuvem (Configurações → Conta).
+#[tauri::command]
+#[specta::specta]
+pub async fn coin_history(state: State<'_, AccountState>) -> AppResult<Vec<crate::grifo_cloud::CoinUse>> {
+    crate::grifo_cloud::history(&state).await
+}
+
 /// Avisos do dev para todo mundo (com ou sem conta).
 #[tauri::command]
 #[specta::specta]

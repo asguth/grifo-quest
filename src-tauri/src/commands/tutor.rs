@@ -7,7 +7,7 @@ use sqlx::SqlitePool;
 use tauri::{AppHandle, Manager, State};
 use tauri_specta::Event;
 
-use crate::ai::{self, Task};
+use crate::ai::{self, Job, Task};
 use crate::db::{materials, subjects};
 use crate::domain::text;
 use crate::error::{AppError, AppResult};
@@ -84,7 +84,14 @@ pub struct TutorModel {
 #[specta::specta]
 pub async fn tutor_models(app: AppHandle, pool: State<'_, SqlitePool>) -> AppResult<Vec<TutorModel>> {
     let cfg: AppConfig = settings::load(&pool).await?;
-    let (local, claude, gpt) = tokio::join!(ollama::list_models(&cfg.ollama_url), integrations::claude_account(&cfg.claude_cli), codex::logged_in(&app));
+    let grifo = async {
+        if !crate::account::ENABLED {
+            return false;
+        }
+        let state = app.state::<crate::account::AccountState>();
+        matches!(state.status().await, Ok(s) if s.signed_in) && matches!(state.plan().await, Ok(p) if p.active)
+    };
+    let (local, claude, gpt, grifo) = tokio::join!(ollama::list_models(&cfg.ollama_url), integrations::claude_account(&cfg.claude_cli), codex::logged_in(&app), grifo);
     let model = |id: String, label: &str, group: &str, detail: &str| TutorModel { id, label: label.into(), group: group.into(), detail: detail.into() };
     let mut out = vec![model(AUTO.into(), "Automático", "", "segue Configurações → IA")];
     for m in local.unwrap_or_default() {
@@ -95,6 +102,10 @@ pub async fn tutor_models(app: AppHandle, pool: State<'_, SqlitePool>) -> AppRes
     }
     if gpt {
         out.push(model(CHATGPT.into(), "ChatGPT", "Assinatura", "sua conta do ChatGPT"));
+    }
+    if grifo {
+        let level = crate::grifo_cloud::level(&app).await;
+        out.push(model(GRIFO.into(), "Nuvem do Grifo", "Sua conta", &format!("{}, gasta moedas", level.label())));
     }
     for c in Cloud::ALL.iter().copied() {
         let name = cfg.cloud_models.get(c);
@@ -110,6 +121,7 @@ const OLLAMA: &str = "ollama:";
 const CLAUDE: &str = "claude";
 const CHATGPT: &str = "chatgpt";
 const CLOUD: &str = "cloud:";
+const GRIFO: &str = "grifo";
 
 /// Quem responde: o escolhido na conversa ou, no automático, a rota de tarefas de Configurações → IA.
 enum Choice {
@@ -117,13 +129,16 @@ enum Choice {
     Claude,
     Chatgpt,
     Cloud(Cloud),
+    /// IA na nuvem do Grifo (moedas da conta).
+    Grifo,
 }
 
-async fn choose(cfg: &AppConfig, model: Option<&str>) -> AppResult<Choice> {
+async fn choose(app: &AppHandle, cfg: &AppConfig, model: Option<&str>) -> AppResult<Choice> {
     match model.unwrap_or(AUTO) {
         AUTO => {}
         CLAUDE => return Ok(Choice::Claude),
         CHATGPT => return Ok(Choice::Chatgpt),
+        GRIFO => return Ok(Choice::Grifo),
         m if m.starts_with(OLLAMA) => return Ok(Choice::Ollama(m[OLLAMA.len()..].to_string())),
         m if m.starts_with(CLOUD) => {
             let c = Cloud::parse(&m[CLOUD.len()..]).ok_or_else(|| AppError::Invalid(format!("IA desconhecida: {m}")))?;
@@ -131,11 +146,12 @@ async fn choose(cfg: &AppConfig, model: Option<&str>) -> AppResult<Choice> {
         }
         m => return Err(AppError::Invalid(format!("IA desconhecida: {m}"))),
     }
-    Ok(match ai::provider_for(cfg, Task::Text).await {
+    Ok(match ai::provider_for(app, cfg, Task::Text(Job::TiraDuvidas)).await {
         // no Automático o `provider_for` só escolhe o Ollama com placa de vídeo e Ollama no ar
         ai::Provider::Ollama => Choice::Ollama(cfg.task_model.clone()),
         ai::Provider::Claude => Choice::Claude,
         ai::Provider::Chatgpt => Choice::Chatgpt,
+        ai::Provider::Grifo => Choice::Grifo,
         p => p.cloud().map_or(Choice::Claude, Choice::Cloud),
     })
 }
@@ -169,7 +185,7 @@ pub async fn ask_tutor(
     let mut messages = vec![ollama::Msg { role: "system", content: &system }];
     messages.extend(recent.iter().map(|t| ollama::Msg { role: if t.role == "aluno" { "user" } else { "assistant" }, content: &t.text }));
 
-    let (text, by) = match choose(&cfg, model.as_deref()).await? {
+    let (text, by) = match choose(&app, &cfg, model.as_deref()).await? {
         Choice::Ollama(m) => {
             let text = ollama::chat_stream(&cfg.ollama_url, &m, &messages, |piece| {
                 let _ = TutorToken { id, text: piece.to_string() }.emit(&app);
@@ -181,6 +197,10 @@ pub async fn ask_tutor(
             let name = cfg.cloud_models.get(c);
             let text = cloud::chat(c, cfg.cloud_models.base_url(c), name, &messages, false).await?;
             (text, format!("{} · {name}", c.label()))
+        }
+        Choice::Grifo => {
+            let text = crate::grifo_cloud::complete(&app, Job::TiraDuvidas.cloud_task(), &messages, false).await?;
+            (text, "Nuvem do Grifo".to_string())
         }
         Choice::Chatgpt => {
             let conversation = recent

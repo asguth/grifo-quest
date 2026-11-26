@@ -10,7 +10,7 @@ use sqlx::SqlitePool;
 use tauri::{AppHandle, Manager, State};
 use tauri_specta::Event;
 
-use crate::ai::{self, Provider, Route, Task};
+use crate::ai::{self, Job, Provider, Route, Task};
 use crate::db::{self, materials, study as repo};
 use crate::db::study::CardSource;
 use crate::domain::study::{self as rules, GeneratedQuestion, Grade, QuestionFormat, Slot, TopicStats, Trend};
@@ -361,7 +361,7 @@ fn warm_up(app: AppHandle, topics: Vec<i32>) {
         let pool = app.state::<SqlitePool>();
         // Só com o Ollama no ar: aquecer não pode gastar a assinatura do Claude sem você pedir.
         let local = match settings::load::<AppConfig>(&pool).await {
-            Ok(cfg) => cfg.material_route != Route::Claude && ai::provider_for(&cfg, Task::Text).await == Provider::Ollama,
+            Ok(cfg) => cfg.material_route != Route::Claude && ai::provider_for(&app, &cfg, Task::Text(Job::Questoes)).await == Provider::Ollama,
             Err(e) => {
                 eprintln!("aquecimento de questões: {e}");
                 false
@@ -382,6 +382,14 @@ fn warm_up(app: AppHandle, topics: Vec<i32>) {
 /// Gera o próximo lote em segundo plano enquanto o usuário responde.
 fn prefetch(app: AppHandle, topic_id: i32) {
     tauri::async_runtime::spawn(async move {
+        // Na nuvem do Grifo cada lote custa moedas: só gera quando a pessoa pede a próxima questão.
+        let cloud = match settings::load::<AppConfig>(&app.state::<SqlitePool>()).await {
+            Ok(cfg) => ai::provider_for(&app, &cfg, Task::Text(Job::Questoes)).await == Provider::Grifo,
+            Err(_) => true,
+        };
+        if cloud {
+            return;
+        }
         if let Err(e) = restock(&app, topic_id).await {
             eprintln!("pré-geração de questões: {e}");
         }
@@ -411,7 +419,7 @@ async fn generate(app: &AppHandle, pool: &SqlitePool, topic_id: i32) -> AppResul
          Questão de interpretação (\"no texto\", \"o autor\", \"o trecho\") TRAZ o texto-base inteiro dentro do `enunciado`, antes do comando; nunca cite um texto que não está ali."
     );
     let (system, user) = grifo::quick_prompt(app, MaterialKind::Questoes, Output::Json(&format), &topic)?;
-    let (raw, provider) = ai::complete(app, &cfg, Task::Text, &system, &user, true).await?;
+    let (raw, provider) = ai::complete(app, &cfg, Task::Text(Job::Questoes), &system, &user, true).await?;
     let batch: Batch = ai::parse_object(&raw, "Questões geradas pela IA")?;
     let valid: Vec<_> = batch.questoes.into_iter().filter_map(rules::validate).collect();
     if valid.is_empty() {
@@ -463,7 +471,7 @@ pub async fn explain_question(app: AppHandle, pool: State<'_, SqlitePool>, quest
         "Tópico: {} ({}).\nQUESTÃO: {}\n{opts}\nGABARITO: {key}\nCOMENTÁRIO ORIGINAL: {explanation}\nRESPOSTA DO ALUNO: {user_answer}",
         q.topic, q.subject, q.statement
     );
-    let (text, _) = ai::complete(&app, &cfg, Task::Text, system, &user, false).await?;
+    let (text, _) = ai::complete(&app, &cfg, Task::Text(Job::Explicar), system, &user, false).await?;
     Ok(text.trim().to_string())
 }
 
@@ -544,7 +552,7 @@ pub async fn generate_cards(
     }
     let cfg: AppConfig = settings::load(&pool).await?;
     let user = format!("{}\n\nCrie exatamente {count} cartões.", context.join("\n\n"));
-    let (raw, _) = ai::complete(&app, &cfg, Task::Text, CARDS_SYSTEM, &user, true).await?;
+    let (raw, _) = ai::complete(&app, &cfg, Task::Text(Job::Flashcards), CARDS_SYSTEM, &user, true).await?;
     let parsed: DraftJson = ai::parse_object(&raw, "Flashcards")?;
     let mut seen = HashSet::new();
     let cards: Vec<CardDraft> = parsed

@@ -11,6 +11,7 @@ import { spring } from "@/lib/motion";
 import { getFlag, saveFlag } from "@/lib/prefs";
 import { clock, timerFraction, timerLabel, timerSeconds, useTimer } from "@/lib/timer";
 import { sfx } from "@/lib/sound";
+import { formatCoins } from "@/lib/cloudAi";
 import { cn, warn } from "@/lib/utils";
 import { badgeOf, visibleSlots, type Navigate, type SlotId } from "./nav";
 import { UpdateButton } from "./UpdateButton";
@@ -208,9 +209,14 @@ function AccountChip({ account, collapsed, go }: { account: Account; collapsed: 
       {!collapsed && (
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{account.name}</span>
-          <span className="block truncate text-[11px]" style={tier ? { color: tier.tone.fg } : undefined}>
-            {tier ? tier.name : account.community ? "Cloud ativo" : "sem assinatura"}
+          <span className="block truncate text-[11px]" style={tier && !account.trial ? { color: tier.tone.fg } : undefined}>
+            {account.trial ? "Teste grátis" : tier ? tier.name : account.community ? "Cloud ativo" : "sem assinatura"}
           </span>
+          {account.coins !== null && (
+            <span className="tabular block truncate text-[11px] text-muted-foreground" title="Moedas da IA na nuvem do Grifo (renovam todo mês)">
+              {formatCoins(account.coins)}
+            </span>
+          )}
         </span>
       )}
     </button>

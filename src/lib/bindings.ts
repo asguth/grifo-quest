@@ -21,6 +21,10 @@ export const commands = {
 	cloudDeleteBackup: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("cloud_delete_backup", { name }, options),
 	/**  Avisos do dev para todo mundo (com ou sem conta). */
 	announcements: (options?: InvokeOptions) => __TAURI_INVOKE<Announcement[]>("announcements", undefined, options),
+	/**  Preço em moedas de cada tarefa na IA na nuvem do Grifo (não precisa de conta). */
+	cloudAiInfo: (options?: InvokeOptions) => __TAURI_INVOKE<CloudAiInfo_Serialize>("cloud_ai_info", undefined, options),
+	/**  Últimos usos da IA na nuvem (Configurações → Conta). */
+	coinHistory: (options?: InvokeOptions) => __TAURI_INVOKE<CoinUse[]>("coin_history", undefined, options),
 	dailyQuestionDraft: (theme: string, options?: InvokeOptions) => __TAURI_INVOKE<DailyDraft>("daily_question_draft", { theme }, options),
 	listSubjects: (options?: InvokeOptions) => __TAURI_INVOKE<Subject[]>("list_subjects", undefined, options),
 	createSubject: (input: SubjectInput, options?: InvokeOptions) => __TAURI_INVOKE<number>("create_subject", { input }, options),
@@ -147,7 +151,8 @@ export const commands = {
 	gpuInfo: (options?: InvokeOptions) => __TAURI_INVOKE<GpuInfo_Serialize>("gpu_info", undefined, options),
 	/**
 	 *  Assistente inicial: ajusta a IA à placa de vídeo. Com placa, os três papéis usam o modelo que
-	 *  cabe na VRAM; sem placa, as rotas vão para o Claude (o Ollama nem é oferecido).
+	 *  cabe na VRAM; sem placa, as rotas ficam no Automático (Claude/ChatGPT da pessoa, senão a nuvem do
+	 *  Grifo para quem tem plano), inclusive a Sala de aula.
 	 */
 	applyHardwareDefaults: (options?: InvokeOptions) => __TAURI_INVOKE<GpuInfo_Serialize>("apply_hardware_defaults", undefined, options),
 	cloudStatus: (options?: InvokeOptions) => __TAURI_INVOKE<CloudStatus[]>("cloud_status", undefined, options),
@@ -239,6 +244,8 @@ export const commands = {
 /** Events */
 export const events = {
 	classEvent: makeEvent<ClassEvent_Serialize, ClassEvent_Deserialize>("class-event"),
+	cloudAiNotice: makeEvent<CloudAiNotice, CloudAiNotice>("cloud-ai-notice"),
+	cloudCoins: makeEvent<CloudCoins, CloudCoins>("cloud-coins"),
 	grifoEvent: makeEvent<GrifoEvent, GrifoEvent>("grifo-event"),
 	integrationEvent: makeEvent<IntegrationEvent_Serialize, IntegrationEvent_Deserialize>("integration-event"),
 	navigateTo: makeEvent<NavigateTo, NavigateTo>("navigate-to"),
@@ -457,6 +464,32 @@ export type CloudAccess = {
 	expires_at: number | null,
 };
 
+export type CloudAiInfo = CloudAiInfo_Serialize | CloudAiInfo_Deserialize;
+
+export type CloudAiInfo_Deserialize = {
+	/**  Este build tem a nuvem. */
+	available: boolean,
+	/**  Chave geral do servidor (`ia_nuvem_ligada`). */
+	on: boolean,
+	estimates: CloudEstimate_Deserialize[],
+};
+
+export type CloudAiInfo_Serialize = {
+	/**  Este build tem a nuvem. */
+	available: boolean,
+	/**  Chave geral do servidor (`ia_nuvem_ligada`). */
+	on: boolean,
+	estimates: CloudEstimate_Serialize[],
+};
+
+/**  Erro da nuvem que pede uma ação da pessoa (o Grifinho avisa com botão). */
+export type CloudAiNotice = {
+	/**  sem_moedas | sem_plano | teto_diario | limite_taxa | ia_desligada | nao_autenticado */
+	code: string,
+	message: string,
+	level: CloudLevel,
+};
+
 export type CloudBackup = CloudBackup_Serialize | CloudBackup_Deserialize;
 
 export type CloudBackup_Deserialize = {
@@ -474,6 +507,32 @@ export type CloudBackup_Serialize = {
 	/**  ISO 8601 (vem do servidor). */
 	created_at: string | null,
 };
+
+/**  Saldo depois de uma resposta (o menu atualiza sem perguntar ao servidor). */
+export type CloudCoins = {
+	available: number,
+};
+
+export type CloudEstimate = CloudEstimate_Serialize | CloudEstimate_Deserialize;
+
+export type CloudEstimate_Deserialize = {
+	/**  Tarefa do servidor (questoes, explicar…). */
+	task: string,
+	label: string,
+	economico?: number | null,
+	caprichado?: number | null,
+};
+
+export type CloudEstimate_Serialize = {
+	/**  Tarefa do servidor (questoes, explicar…). */
+	task: string,
+	label: string,
+	economico: number | null,
+	caprichado: number | null,
+};
+
+/**  Nível escolhido em Configurações → IA (`ui_cloud_model`). */
+export type CloudLevel = "economico" | "caprichado";
 
 export type CloudModels = CloudModels_Serialize | CloudModels_Deserialize;
 
@@ -508,6 +567,14 @@ export type CloudStatus = {
 	key_page: string,
 	/**  Endereço da API (editável só na "Outra IA"). */
 	base_url: string,
+};
+
+export type CoinUse = {
+	created_at: string,
+	task: string,
+	model: string,
+	moedas: number,
+	ok: boolean,
 };
 
 export type Contest = Contest_Serialize | Contest_Deserialize;
@@ -1054,24 +1121,40 @@ export type PlanSubject = {
 
 /**  Assinatura de quem está logado (lida do servidor: `my_plan`). */
 export type Plan_Deserialize = {
-	/**  Comunidade e backup liberados. */
+	/**  Comunidade, backup e IA na nuvem liberados. */
 	active: boolean,
+	/**  Selo: escudeiro | ancestral. */
 	plan?: string | null,
-	/**  active | trialing | past_due | canceled */
+	/**  Plano comprado: escudeiro_mensal | escudeiro_anual | ancestral. */
+	plan_id?: string | null,
+	/**  trial | active | grace | canceled | expired */
 	status?: string | null,
-	/**  ISO 8601, fim do período pago. */
+	/**  ISO 8601, fim do período pago (ou do teste grátis). */
 	current_period_end?: string | null,
+	trial?: boolean,
+	/**  Selo de fundador (permanente). */
+	fundador?: boolean,
+	/**  Moedas disponíveis (saldo − reservas abertas). */
+	saldo_moedas?: number,
 };
 
 /**  Assinatura de quem está logado (lida do servidor: `my_plan`). */
 export type Plan_Serialize = {
-	/**  Comunidade e backup liberados. */
+	/**  Comunidade, backup e IA na nuvem liberados. */
 	active: boolean,
+	/**  Selo: escudeiro | ancestral. */
 	plan: string | null,
-	/**  active | trialing | past_due | canceled */
+	/**  Plano comprado: escudeiro_mensal | escudeiro_anual | ancestral. */
+	plan_id: string | null,
+	/**  trial | active | grace | canceled | expired */
 	status: string | null,
-	/**  ISO 8601, fim do período pago. */
+	/**  ISO 8601, fim do período pago (ou do teste grátis). */
 	current_period_end: string | null,
+	trial: boolean,
+	/**  Selo de fundador (permanente). */
+	fundador: boolean,
+	/**  Moedas disponíveis (saldo − reservas abertas). */
+	saldo_moedas: number,
 };
 
 export type PlannerEvent = PlannerEvent_Serialize | PlannerEvent_Deserialize;
@@ -1162,7 +1245,7 @@ export type Profile_Serialize = {
 	onboarded: boolean,
 };
 
-export type Provider = "ollama" | "claude" | "chatgpt" | "gemini" | "openai" | "grok" | "deepseek" | "glm" | "custom";
+export type Provider = "ollama" | "claude" | "chatgpt" | "gemini" | "openai" | "grok" | "deepseek" | "glm" | "custom" | "grifo";
 
 /**  C/E (Cebraspe) ou múltipla escolha A–E. */
 export type QuestionFormat = "ce" | "ae";
@@ -1239,12 +1322,15 @@ export type ReviewItem = {
 };
 
 /**
- *  Escolha do usuário em Configurações → IA. `Auto` = Ollama, e Claude se o Ollama estiver fora do ar.
- *  Gemini/GPT/Grok usam a chave de API da pessoa.
+ *  Escolha do usuário em Configurações → IA. `Auto` = Ollama (com placa de vídeo e no ar), senão o
+ *  Claude ou o ChatGPT da pessoa, senão a nuvem do Grifo (só com plano ativo).
+ *  Gemini/GPT/Grok/… usam a chave de API da pessoa.
  */
 export type Route = "auto" | "ollama" | "claude" | 
 /**  ChatGPT pela assinatura (login com a conta, sem chave). */
-"chatgpt" | "gemini" | "openai" | "grok" | "deepseek" | "glm" | "custom";
+"chatgpt" | "gemini" | "openai" | "grok" | "deepseek" | "glm" | "custom" | 
+/**  IA na nuvem do Grifo (conta Grifo Quest Cloud, cobra moedas). */
+"grifo";
 
 export type SessionInfo = SessionInfo_Serialize | SessionInfo_Deserialize;
 
@@ -1490,7 +1576,9 @@ export type UiKey = "theme" | "home_layout" | "sound" | "sidebar_collapsed" | "w
 /**  Ids dos avisos do dev já vistos (JSON) */
 "seen_announcements" | 
 /**  Pomodoro: layout do relógio, sons e tela cheia (JSON, `src/lib/pomodoro.ts`) */
-"pomodoro_view";
+"pomodoro_view" | 
+/**  Nível da IA na nuvem do Grifo: "economico" (padrão) ou "caprichado" */
+"cloud_model";
 
 export type UpdateInfo = UpdateInfo_Serialize | UpdateInfo_Deserialize;
 

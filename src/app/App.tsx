@@ -2,6 +2,7 @@ import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "
 import { AnimatePresence, motion } from "motion/react";
 import { LevelUpOverlay } from "@/components/LevelUp";
 import { AnnouncementPopup } from "./Announcement";
+import { CloudNoticeHost } from "./CloudNotice";
 import { CropHost } from "@/components/ImageCropper";
 import { ExternalLinkHost } from "@/components/ExternalLink";
 import Scenery from "@/components/Scenery";
@@ -163,6 +164,7 @@ export default function App() {
       <Toaster />
       <LevelUpOverlay />
       <AnnouncementPopup />
+      <CloudNoticeHost />
       <CropHost />
       <ExternalLinkHost />
       {tour && (

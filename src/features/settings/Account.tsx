@@ -9,8 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { commands, type AccountStatus, type CloudBackup, type Plan } from "@/lib/bindings";
-import { emit } from "@/lib/bus";
+import { commands, type AccountStatus, type CloudBackup, type CoinUse, type Plan } from "@/lib/bindings";
+import { emit, useAppEvent } from "@/lib/bus";
+import { formatCoins } from "@/lib/cloudAi";
 import { forgetCloudAccess } from "@/lib/cloud";
 import { ago, formatDate } from "@/lib/format";
 import { getFlag, saveFlag } from "@/lib/prefs";
@@ -96,16 +97,67 @@ export function Account() {
             : !plan
               ? "Conferindo a assinatura…"
               : plan.active
-                ? `Assinatura ativa${plan.current_period_end ? ` até ${formatDate(plan.current_period_end)}` : ""}.`
+                ? `${plan.trial ? "Teste grátis" : "Assinatura ativa"}${plan.current_period_end ? ` até ${formatDate(plan.current_period_end)}` : ""}.`
                 : "Sem assinatura ativa. Seus estudos continuam no seu PC como sempre."}
         </p>
       </section>
+
+      {plan?.active && <CoinsCard coins={plan.saldo_moedas ?? 0} />}
 
       <CloudData active={!!plan?.active} checking={!plan && !planError} />
 
       {admin && <AdminPanel />}
 
     </div>
+  );
+}
+
+/** Nome de cada tarefa do servidor no histórico. */
+const TASK_NAMES: Record<string, string> = {
+  questoes: "Questões",
+  explicar: "Explicar melhor",
+  tira_duvidas: "Tira-dúvidas",
+  sala_avaliador_aluno: "Sala de aula",
+  resumo: "Resumo/material",
+  flashcards: "Flashcards",
+  materias_cargo: "Matérias do edital",
+};
+
+/** Moedas da IA na nuvem: saldo e os últimos usos (o servidor é a fonte; aqui só mostra). */
+function CoinsCard({ coins }: { coins: number }) {
+  const [history, setHistory] = useState<CoinUse[] | null>(null);
+  const [live, setLive] = useState(coins);
+  useAppEvent("coins", setLive);
+  useEffect(() => {
+    commands.coinHistory().then(setHistory, (e) => (setHistory([]), warn("histórico de moedas", e)));
+  }, [live]);
+  return (
+    <section className="space-y-3 rounded-2xl border border-border bg-card p-6 shadow-soft">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-semibold">Moedas da IA na nuvem</h2>
+        <span className="tabular text-lg font-semibold">{formatCoins(live)}</span>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Renovam todo mês com a assinatura (não acumulam). Pedido que falha não é cobrado. Preço de cada tarefa em Configurações → IA.
+      </p>
+      {history === null ? (
+        <p className="text-sm text-muted-foreground">Carregando o histórico…</p>
+      ) : history.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhum uso ainda.</p>
+      ) : (
+        <ul className="divide-y divide-border/60 text-sm">
+          {history.map((h) => (
+            <li key={`${h.created_at}-${h.task}`} className="flex items-center justify-between gap-3 py-1.5">
+              <span className="min-w-0 truncate">
+                {TASK_NAMES[h.task] ?? h.task}
+                <span className="text-muted-foreground"> · {ago(h.created_at)}</span>
+              </span>
+              <span className={cn("tabular shrink-0", !h.ok && "text-muted-foreground")}>{h.ok ? `−${h.moedas}` : "falhou, sem custo"}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

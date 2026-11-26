@@ -1,31 +1,40 @@
 //! Roteador de IA: decide se uma tarefa de texto roda no Ollama (local, grátis), no Claude CLI, no
-//! ChatGPT pela assinatura (Codex CLI) ou numa IA com chave de API.
+//! ChatGPT pela assinatura (Codex CLI), numa IA com chave de API ou na IA na nuvem do Grifo (conta
+//! com plano; o servidor cobra em moedas).
 //! Tarefas que precisam de web ou da skill completa do Grifo chamam o Claude direto, fora daqui.
+//! Tarefas de fundo (aquecer questões, classificar notícias) nunca passam pela nuvem do Grifo: elas
+//! conferem `provider_for(..) == Ollama` antes de rodar.
 
-use serde::{Deserialize, Serialize};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
 use tauri::{AppHandle, Manager};
 
+use crate::account::{self, AccountState};
 use crate::cloud::{self, Cloud};
 use crate::error::AppResult;
 use crate::settings::AppConfig;
-use crate::{claude, codex, ollama};
+use crate::{claude, codex, grifo_cloud, ollama};
 
-/// Escolha do usuário em Configurações → IA. `Auto` = Ollama, e Claude se o Ollama estiver fora do ar.
-/// Gemini/GPT/Grok usam a chave de API da pessoa.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "snake_case")]
-pub enum Route {
-    Auto,
-    Ollama,
-    Claude,
-    /// ChatGPT pela assinatura (login com a conta, sem chave).
-    Chatgpt,
-    Gemini,
-    Openai,
-    Grok,
-    Deepseek,
-    Glm,
-    Custom,
+wire_enum! {
+    /// Escolha do usuário em Configurações → IA. `Auto` = Ollama (com placa de vídeo e no ar), senão o
+    /// Claude ou o ChatGPT da pessoa, senão a nuvem do Grifo (só com plano ativo).
+    /// Gemini/GPT/Grok/… usam a chave de API da pessoa.
+    pub enum Route {
+        Auto = "auto",
+        Ollama = "ollama",
+        Claude = "claude",
+        /// ChatGPT pela assinatura (login com a conta, sem chave).
+        Chatgpt = "chatgpt",
+        Gemini = "gemini",
+        Openai = "openai",
+        Grok = "grok",
+        Deepseek = "deepseek",
+        Glm = "glm",
+        Custom = "custom",
+        /// IA na nuvem do Grifo (conta Grifo Quest Cloud, cobra moedas).
+        Grifo = "grifo",
+    }
 }
 
 wire_enum! {
@@ -39,6 +48,7 @@ wire_enum! {
         Deepseek = "deepseek",
         Glm = "glm",
         Custom = "custom",
+        Grifo = "grifo",
     }
 }
 
@@ -55,6 +65,7 @@ impl Provider {
             Provider::Deepseek => Cloud::Deepseek.label(),
             Provider::Glm => Cloud::Glm.label(),
             Provider::Custom => Cloud::Custom.label(),
+            Provider::Grifo => "a nuvem do Grifo",
         }
     }
 
@@ -66,7 +77,34 @@ impl Provider {
             Provider::Deepseek => Some(Cloud::Deepseek),
             Provider::Glm => Some(Cloud::Glm),
             Provider::Custom => Some(Cloud::Custom),
-            Provider::Ollama | Provider::Claude | Provider::Chatgpt => None,
+            Provider::Ollama | Provider::Claude | Provider::Chatgpt | Provider::Grifo => None,
+        }
+    }
+}
+
+/// O que uma tarefa de texto produz. Só importa para a nuvem do Grifo, que cobra por tarefa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Job {
+    Questoes,
+    Explicar,
+    TiraDuvidas,
+    /// Resumo, roteiro de aula, materiais rápidos em Markdown, resumo de notícia.
+    Resumo,
+    Flashcards,
+    /// Matérias e tópicos do edital ou do cargo.
+    Materias,
+}
+
+impl Job {
+    /// Nome da tarefa na Edge Function `ai` (lista fechada no servidor).
+    pub fn cloud_task(self) -> &'static str {
+        match self {
+            Job::Questoes => "questoes",
+            Job::Explicar => "explicar",
+            Job::TiraDuvidas => "tira_duvidas",
+            Job::Resumo => "resumo",
+            Job::Flashcards => "flashcards",
+            Job::Materias => "materias_cargo",
         }
     }
 }
@@ -75,7 +113,7 @@ impl Provider {
 #[derive(Debug, Clone, Copy)]
 pub enum Task {
     /// Materiais, questões, resumos, planos: `material_route` + `task_model`.
-    Text,
+    Text(Job),
     /// Avaliador oculto da sala: `evaluator` + `evaluator_model`.
     Evaluator,
     /// Alunos da sala: mesma IA do avaliador (a sala inteira numa IA só), `student_model` no Ollama.
@@ -85,14 +123,30 @@ pub enum Task {
 impl Task {
     fn route_and_model(self, cfg: &AppConfig) -> (Route, &str) {
         match self {
-            Task::Text => (cfg.material_route, &cfg.task_model),
+            Task::Text(_) => (cfg.material_route, &cfg.task_model),
             Task::Evaluator => (cfg.evaluator, &cfg.evaluator_model),
             Task::Student => (cfg.evaluator, &cfg.student_model),
         }
     }
+
+    fn cloud_task(self) -> &'static str {
+        match self {
+            Task::Text(job) => job.cloud_task(),
+            Task::Evaluator | Task::Student => "sala_avaliador_aluno",
+        }
+    }
 }
 
-fn pick(route: Route, ollama_up: bool) -> Provider {
+/// O que o Automático tem à mão quando o Ollama não está.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Available {
+    pub claude: bool,
+    pub chatgpt: bool,
+    /// Conta logada com plano ativo (ou teste grátis).
+    pub grifo: bool,
+}
+
+fn pick(route: Route, ollama_up: bool, avail: Available) -> Provider {
     match route {
         Route::Ollama => Provider::Ollama,
         Route::Claude => Provider::Claude,
@@ -103,17 +157,64 @@ fn pick(route: Route, ollama_up: bool) -> Provider {
         Route::Deepseek => Provider::Deepseek,
         Route::Glm => Provider::Glm,
         Route::Custom => Provider::Custom,
+        Route::Grifo => Provider::Grifo,
         Route::Auto if ollama_up => Provider::Ollama,
+        Route::Auto if avail.claude => Provider::Claude,
+        Route::Auto if avail.chatgpt => Provider::Chatgpt,
+        Route::Auto if avail.grifo => Provider::Grifo,
+        // nada pronto: o Claude explica como conectar (mesmo comportamento de antes)
         Route::Auto => Provider::Claude,
     }
 }
 
-/// Quem vai rodar a tarefa agora (no `Auto`, pergunta ao Ollama se está no ar). Sem placa de vídeo
-/// dedicada o `Auto` nem tenta o Ollama: rodaria na CPU, lento demais.
-pub async fn provider_for(cfg: &AppConfig, task: Task) -> Provider {
+/// Quanto tempo vale a última conferência do que está disponível (rodar `claude auth status` e
+/// perguntar o plano a cada pedido custaria segundos).
+const AVAILABLE_TTL: Duration = Duration::from_secs(300);
+static AVAILABLE: Mutex<Option<(Instant, Available)>> = Mutex::new(None);
+
+/// Esquece o que estava disponível (ao entrar/sair da conta ou mudar a configuração de IA).
+pub fn forget_available() {
+    if let Ok(mut g) = AVAILABLE.lock() {
+        *g = None;
+    }
+}
+
+fn cached_available() -> Option<Available> {
+    let g = AVAILABLE.lock().ok()?;
+    let (at, a) = (*g)?;
+    (at.elapsed() < AVAILABLE_TTL).then_some(a)
+}
+
+async fn available(app: &AppHandle, cfg: &AppConfig) -> Available {
+    if let Some(a) = cached_available() {
+        return a;
+    }
+    let grifo = async {
+        if !account::ENABLED {
+            return false;
+        }
+        let state = app.state::<AccountState>();
+        matches!(state.status().await, Ok(s) if s.signed_in) && matches!(state.plan().await, Ok(p) if p.active)
+    };
+    let (claude, chatgpt, grifo) = tokio::join!(crate::commands::integrations::claude_account(&cfg.claude_cli), codex::logged_in(app), grifo);
+    let a = Available { claude: claude.is_some(), chatgpt, grifo };
+    if let Ok(mut g) = AVAILABLE.lock() {
+        *g = Some((Instant::now(), a));
+    }
+    a
+}
+
+/// Quem vai rodar a tarefa agora. No `Auto`: o Ollama se houver placa de vídeo e ele estiver no ar
+/// (sem placa dedicada nem tenta: na CPU seria lento demais), senão o que mais estiver conectado.
+pub async fn provider_for(app: &AppHandle, cfg: &AppConfig, task: Task) -> Provider {
     let (route, _) = task.route_and_model(cfg);
-    let up = route == Route::Auto && crate::gpu::info().await.local_ai && ollama::is_up(&cfg.ollama_url).await;
-    pick(route, up)
+    if route != Route::Auto {
+        return pick(route, false, Available::default());
+    }
+    if crate::gpu::info().await.local_ai && ollama::is_up(&cfg.ollama_url).await {
+        return Provider::Ollama;
+    }
+    pick(route, false, available(app, cfg).await)
 }
 
 /// Uma resposta de texto. `json = true` pede só JSON (o Ollama garante pelo `format`; aos outros vai no prompt).
@@ -136,7 +237,7 @@ async fn run(
     json: bool,
     mut on_token: Option<&mut (dyn FnMut(&str) + Send)>,
 ) -> AppResult<(String, Provider)> {
-    let provider = provider_for(cfg, task).await;
+    let provider = provider_for(app, cfg, task).await;
     let only_json = if json { "
 
 Responda somente com o JSON pedido, sem texto antes ou depois." } else { "" };
@@ -158,6 +259,7 @@ Responda somente com o JSON pedido, sem texto antes ou depois." } else { "" };
             let msgs: Vec<ollama::Msg> = owned.iter().map(|(r, c)| ollama::Msg { role: r, content: c }).collect();
             cloud::chat(c, cfg.cloud_models.base_url(c), cfg.cloud_models.get(c), &msgs, json).await?
         }
+        Provider::Grifo => grifo_cloud::complete(app, task.cloud_task(), messages, json).await?,
         Provider::Claude | Provider::Chatgpt => {
             // Os CLIs recebem um texto só: a conversa vai transcrita.
             let prompt = format!("{}{only_json}", transcript(messages));
@@ -222,11 +324,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn auto_falls_back_to_claude_only_when_ollama_is_down() {
-        assert_eq!(pick(Route::Auto, true), Provider::Ollama);
-        assert_eq!(pick(Route::Auto, false), Provider::Claude);
-        assert_eq!(pick(Route::Ollama, false), Provider::Ollama);
-        assert_eq!(pick(Route::Gemini, true), Provider::Gemini);
+    fn auto_order_ollama_then_subscriptions_then_grifo_cloud() {
+        let none = Available::default();
+        let all = Available { claude: true, chatgpt: true, grifo: true };
+        assert_eq!(pick(Route::Auto, true, all), Provider::Ollama);
+        assert_eq!(pick(Route::Auto, false, all), Provider::Claude);
+        assert_eq!(pick(Route::Auto, false, Available { claude: false, ..all }), Provider::Chatgpt);
+        assert_eq!(pick(Route::Auto, false, Available { grifo: true, ..none }), Provider::Grifo);
+        // sem plano a nuvem do Grifo nunca entra no automático
+        assert_eq!(pick(Route::Auto, false, none), Provider::Claude);
+        assert_eq!(pick(Route::Ollama, false, all), Provider::Ollama);
+        assert_eq!(pick(Route::Gemini, true, all), Provider::Gemini);
+        assert_eq!(pick(Route::Grifo, true, none), Provider::Grifo);
+    }
+
+    #[test]
+    fn every_task_maps_to_a_server_task() {
+        const SERVER: [&str; 7] = ["questoes", "explicar", "tira_duvidas", "sala_avaliador_aluno", "resumo", "flashcards", "materias_cargo"];
+        let jobs = [Job::Questoes, Job::Explicar, Job::TiraDuvidas, Job::Resumo, Job::Flashcards, Job::Materias];
+        for t in jobs.map(Task::Text).into_iter().chain([Task::Evaluator, Task::Student]) {
+            assert!(SERVER.contains(&t.cloud_task()), "{t:?}");
+        }
+        assert_eq!(Route::parse("grifo"), Some(Route::Grifo));
+        assert_eq!(serde_json::to_string(&Route::Auto).ok().as_deref(), Some(r#""auto""#));
     }
 
     #[test]

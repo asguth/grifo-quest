@@ -7,7 +7,7 @@ use tauri::{AppHandle, Manager, State};
 
 use tauri_plugin_notification::NotificationExt;
 
-use crate::ai::{self, Task};
+use crate::ai::{self, Job, Task};
 use crate::db::exams::{self, Exam, ExamInput};
 use crate::db::world::{self, Contest, ContestSource, Feed, FoundContest, NewNews, NewsItem};
 use crate::domain::news;
@@ -109,7 +109,7 @@ pub async fn summarize_news(app: AppHandle, pool: State<'_, SqlitePool>, id: i32
     let item = world::news_item(&pool, id).await?;
     let area = area(&pool).await?;
     let batch = [(item.id, item.title, item.description)];
-    let (raw, _) = ai::complete(&app, &cfg, Task::Text, &classify_system(&area), &batch_prompt(&batch), true).await?;
+    let (raw, _) = ai::complete(&app, &cfg, Task::Text(Job::Resumo), &classify_system(&area), &batch_prompt(&batch), true).await?;
     save_classifications(&pool, &batch, &parse_batch(&raw)?).await?;
     world::news_item(&pool, id).await
 }

@@ -7,7 +7,7 @@ use sqlx::SqlitePool;
 use tauri::{AppHandle, State};
 
 use crate::account;
-use crate::ai::{self, Task};
+use crate::ai::{self, Job, Task};
 use crate::domain::study::{self as rules, GeneratedQuestion};
 use crate::domain::text::head;
 use crate::error::{AppError, AppResult};
@@ -56,7 +56,7 @@ fn to_draft(q: GeneratedQuestion) -> Option<DailyDraft> {
 pub async fn daily_question_draft(app: AppHandle, pool: State<'_, SqlitePool>, theme: String) -> AppResult<DailyDraft> {
     account::require()?;
     let cfg: AppConfig = settings::load(&pool).await?;
-    let (raw, _) = ai::complete(&app, &cfg, Task::Text, SYSTEM, &prompt(&theme), true).await?;
+    let (raw, _) = ai::complete(&app, &cfg, Task::Text(Job::Questoes), SYSTEM, &prompt(&theme), true).await?;
     let q: GeneratedQuestion = ai::parse_object(&raw, "Questão do dia")?;
     to_draft(q).ok_or_else(|| AppError::Invalid("A IA não gerou uma questão válida. Tente de novo.".into()))
 }

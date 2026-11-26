@@ -13,6 +13,7 @@ mod domain;
 mod error;
 mod gpu;
 mod grifo;
+mod grifo_cloud;
 mod ollama;
 mod settings;
 mod sys;
@@ -29,7 +30,7 @@ type SetupResult = Result<(), Box<dyn std::error::Error>>;
 fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
     use commands::{account, classroom, community, config, diary, integrations, log, material, planner, study, subjects, timer, tutor, updater, voice, window, world};
     tauri_specta::Builder::<tauri::Wry>::new()
-        .events(collect_events![classroom::ClassEvent, material::GrifoEvent, sys::IntegrationEvent, planner::PlannerEvent, timer::TimerTick, study::StudyEvent, window::NavigateTo, voice::VoiceLevel, updater::UpdateReady, tutor::TutorToken])
+        .events(collect_events![classroom::ClassEvent, material::GrifoEvent, sys::IntegrationEvent, planner::PlannerEvent, timer::TimerTick, study::StudyEvent, window::NavigateTo, voice::VoiceLevel, updater::UpdateReady, tutor::TutorToken, grifo_cloud::CloudAiNotice, grifo_cloud::CloudCoins])
         .commands(collect_commands![
         account::account_status,
         account::account_send_code,
@@ -43,6 +44,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         account::cloud_restore,
         account::cloud_delete_backup,
         account::announcements,
+        account::cloud_ai_info,
+        account::coin_history,
         community::daily_question_draft,
         subjects::list_subjects,
         subjects::create_subject,
@@ -283,6 +286,7 @@ fn setup(app: &mut tauri::App) -> SetupResult {
     commands::world::spawn_news_refresher(app.handle().clone());
     commands::updater::spawn_update_checker(app.handle().clone());
     cloud_backup::spawn_auto(app.handle().clone());
+    account::spawn_presence(app.handle().clone());
     Ok(())
 }
 

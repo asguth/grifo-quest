@@ -103,10 +103,14 @@ de qualquer lugar: `30 22 lgpd fgv` = 30 questões, 22 certas, matéria LGPD, ba
 |---|---|---|
 | **Ollama** (no seu PC) | Questões, materiais rápidos, alunos e avaliador da sala, classificação de notícias | Grátis. O modelo é escolhido pela sua placa de vídeo (Qwen 3.5 ou Gemma 4, de 4 a 32 GB) |
 | **Claude Code** (sua assinatura) | O que precisa de web ou de capricho: matérias pelo cargo, rastreador de concursos, apostila completa | Usa a sua assinatura do Claude, sem chave de API |
+| **Nuvem do Grifo** (conta Grifo Quest Cloud) | Para quem não tem placa de vídeo nem outra IA: questões, explicações, tira-dúvidas, Sala de aula | Moedas da assinatura (renovam todo mês); conta nova ganha 7 dias grátis com 1.500 moedas |
 
-Em **Config → IA** cada tarefa pode ir para *Automático* (Ollama, e o Claude se o Ollama estiver
-fora do ar), *Ollama* ou *Claude*. Tarefas de fundo, como aquecer o banco de questões e
-classificar notícias, **só usam o Ollama**: o app não gasta sua assinatura sem você pedir.
+Em **Config → IA** cada tarefa pode ir para *Automático* (Ollama; senão o Claude ou o ChatGPT da
+sua assinatura; senão a nuvem do Grifo, só com plano ativo), *Ollama*, *Claude*, *ChatGPT*, *Nuvem
+do Grifo* ou uma IA com chave sua. A nuvem do Grifo tem dois níveis, Econômico e Caprichado, com o
+custo de cada tarefa em moedas na própria tela. Tarefas de fundo, como aquecer o banco de questões e
+classificar notícias, **só usam o Ollama**: o app não gasta sua assinatura nem suas moedas sem você
+pedir.
 
 ## O Claude lê seu progresso (MCP)
 

@@ -19,9 +19,13 @@ export type Account = {
   community: boolean;
   /** Plano ativo (escudeiro, forjador, ancestral). */
   plan: string | null;
+  /** Teste grátis valendo. */
+  trial: boolean;
+  /** Moedas disponíveis da IA na nuvem (null = sem plano ou sem resposta do servidor). */
+  coins: number | null;
 };
 
-export const NO_ACCOUNT: Account = { available: false, signedIn: false, email: "", name: "", id: "", photo: null, community: false, plan: null };
+export const NO_ACCOUNT: Account = { available: false, signedIn: false, email: "", name: "", id: "", photo: null, community: false, plan: null, trial: false, coins: null };
 
 async function loadAccount(): Promise<Account> {
   const s = await commands.accountStatus();
@@ -31,21 +35,26 @@ async function loadAccount(): Promise<Account> {
   if (!s.signed_in) return base;
   let community = false;
   let plan: string | null = null;
+  let trial = false;
+  let coins: number | null = null;
   try {
     const p = await commands.accountPlan();
     community = p.active;
     plan = p.active ? p.plan : null;
+    trial = p.active && p.trial;
+    coins = p.active ? p.saldo_moedas : null;
   } catch (e) {
     warn("conferir a assinatura", e);
   }
-  if (!community || !s.user_id) return { ...base, community, plan };
+  const withPlan = { ...base, community, plan, trial, coins };
+  if (!community || !s.user_id) return withPlan;
   try {
     const rows = await rest<{ display_name: string; photo_url: string | null }[]>(`profiles?id=eq.${s.user_id}&select=display_name,photo_url`);
     const p = rows[0];
-    return p ? { ...base, community, plan, name: p.display_name, photo: p.photo_url } : { ...base, community, plan };
+    return p ? { ...withPlan, name: p.display_name, photo: p.photo_url } : withPlan;
   } catch (e) {
     warn("ler o perfil", e);
-    return { ...base, community, plan };
+    return withPlan;
   }
 }
 
@@ -54,6 +63,8 @@ export function useAccount(): Account {
   const [account, setAccount] = useState<Account>(NO_ACCOUNT);
   const [tick, setTick] = useState(0);
   useAppEvent("account", () => setTick((t) => t + 1));
+  // saldo novo a cada resposta da nuvem (o resto da conta não muda)
+  useAppEvent("coins", (n) => setAccount((a) => (a.signedIn ? { ...a, coins: n } : a)));
   useEffect(() => {
     let live = true;
     loadAccount().then(
