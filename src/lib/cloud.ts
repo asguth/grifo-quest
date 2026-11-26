@@ -67,6 +67,34 @@ export async function rest<T>(path: string, init: Init = {}): Promise<T> {
   return (text ? JSON.parse(text) : null) as T;
 }
 
+/** Chama uma Edge Function do Grifo Quest Cloud (`checkout`, `cancel`…). Erro do servidor vem como
+ *  `{erro, mensagem}`: a mensagem vira o texto do erro. */
+export async function callFunction<T>(name: string, body: unknown): Promise<T> {
+  const a = await access();
+  let res: Response;
+  try {
+    res = await fetch(`${a.url}/functions/v1/${name}`, {
+      method: "POST",
+      headers: { apikey: a.key, Authorization: `Bearer ${a.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("Sem conexão com a nuvem do Grifo.");
+  }
+  const text = await res.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    // resposta sem JSON (gateway fora do ar)
+  }
+  if (!res.ok) {
+    const msg = data && typeof data === "object" && "mensagem" in data && typeof data.mensagem === "string" ? data.mensagem : `Nuvem (${res.status})`;
+    throw new Error(msg);
+  }
+  return data as T;
+}
+
 /** Envia uma imagem nova ao bucket público `media` e devolve o endereço público. */
 export async function uploadImage(path: string, image: Blob): Promise<string> {
   const a = await access();

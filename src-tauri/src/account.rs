@@ -95,6 +95,15 @@ pub struct Plan {
     /// Moedas disponíveis (saldo − reservas abertas).
     #[serde(default)]
     pub saldo_moedas: i32,
+    /// Cancelou: o acesso vai até `current_period_end` e não cobra de novo.
+    #[serde(default)]
+    pub cancela_no_fim: bool,
+    /// Anual/fundador (Pix ou cartão, sem cobrança automática): o app lembra de renovar.
+    #[serde(default)]
+    pub pagamento_unico: bool,
+    /// Plano da renovação (o fundador renova como escudeiro_anual).
+    #[serde(default)]
+    pub renova_como: Option<String>,
 }
 
 /// Aviso do dev para todos que usam o app (popup ao abrir).

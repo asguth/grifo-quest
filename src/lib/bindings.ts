@@ -489,7 +489,7 @@ export type CloudAiInfo_Serialize = {
 
 /**  Erro da nuvem que pede uma ação da pessoa (o Grifinho avisa com botão). */
 export type CloudAiNotice = {
-	/**  sem_moedas | sem_plano | teto_diario | limite_taxa | ia_desligada | nao_autenticado */
+	/**  sem_moedas | sem_plano | termos_pendentes | teto_diario | limite_taxa | ia_desligada | nao_autenticado */
 	code: string,
 	message: string,
 	level: CloudLevel,
@@ -1151,6 +1151,12 @@ export type Plan_Deserialize = {
 	fundador?: boolean,
 	/**  Moedas disponíveis (saldo − reservas abertas). */
 	saldo_moedas?: number,
+	/**  Cancelou: o acesso vai até `current_period_end` e não cobra de novo. */
+	cancela_no_fim?: boolean,
+	/**  Anual/fundador (Pix ou cartão, sem cobrança automática): o app lembra de renovar. */
+	pagamento_unico?: boolean,
+	/**  Plano da renovação (o fundador renova como escudeiro_anual). */
+	renova_como?: string | null,
 };
 
 /**  Assinatura de quem está logado (lida do servidor: `my_plan`). */
@@ -1170,6 +1176,12 @@ export type Plan_Serialize = {
 	fundador: boolean,
 	/**  Moedas disponíveis (saldo − reservas abertas). */
 	saldo_moedas: number,
+	/**  Cancelou: o acesso vai até `current_period_end` e não cobra de novo. */
+	cancela_no_fim: boolean,
+	/**  Anual/fundador (Pix ou cartão, sem cobrança automática): o app lembra de renovar. */
+	pagamento_unico: boolean,
+	/**  Plano da renovação (o fundador renova como escudeiro_anual). */
+	renova_como: string | null,
 };
 
 export type PlannerEvent = PlannerEvent_Serialize | PlannerEvent_Deserialize;

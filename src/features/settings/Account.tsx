@@ -22,6 +22,8 @@ import { acceptCurrentTerms, PRIVACY_URL, TERMS_URL } from "@/lib/terms";
 import { inviteMessage, looksLikeInvite, normalizeInvite, redeemInvite } from "@/lib/invite";
 import { Segmented } from "@/components/Segmented";
 import { backupDate, CloudRestoreList } from "./CloudRestore";
+import { CancelPlan, PlanCards } from "./Plans";
+import { needsRenewal, showPlans } from "@/lib/plans";
 import { breathe } from "@/lib/motion";
 import { cn, errorMessage, warn } from "@/lib/utils";
 
@@ -58,6 +60,11 @@ export function Account() {
   useEffect(() => {
     load().catch(toastError);
   }, []);
+  /** Depois de assinar ou cancelar: reconfere o plano e avisa o resto do app (menu, selo). */
+  const reload = () => {
+    accountChanged();
+    load().catch(toastError);
+  };
 
   if (!status) return null;
   if (!status.signed_in) {
@@ -102,10 +109,21 @@ export function Account() {
             : !plan
               ? "Conferindo a assinatura…"
               : plan.active
-                ? `${plan.trial ? "Teste grátis" : "Assinatura ativa"}${plan.current_period_end ? ` até ${formatDate(plan.current_period_end)}` : ""}.`
+                ? planStatusText(plan)
                 : "Sem assinatura ativa. Seus estudos continuam no seu PC como sempre."}
         </p>
+        {plan && needsRenewal({ active: plan.active, pagamento_unico: plan.pagamento_unico ?? false, cancela_no_fim: plan.cancela_no_fim ?? false, current_period_end: plan.current_period_end ?? null }) && (
+          <p className="rounded-xl bg-primary/10 px-4 py-3 text-sm">
+            Seu plano vence em {formatDate(plan.current_period_end)} e não renova sozinho (Pix ou cartão à vista). Renove abaixo
+            {plan.renova_como === "escudeiro_anual" && plan.plan_id === "ancestral" ? " como Escudeiro anual; seu selo de fundador continua." : "."}
+          </p>
+        )}
+        {plan?.active && !plan.trial && !plan.cancela_no_fim && !plan.pagamento_unico && <CancelPlan plan={plan} onChanged={reload} />}
       </section>
+
+      {plan && showPlans({ active: plan.active, trial: plan.trial ?? false, cancela_no_fim: plan.cancela_no_fim ?? false, current_period_end: plan.current_period_end ?? null }) && (
+        <PlanCards onChanged={reload} highlight={plan.renova_como && plan.pagamento_unico ? plan.renova_como : null} />
+      )}
 
       {plan?.active && <CoinsCard coins={plan.saldo_moedas ?? 0} />}
 
@@ -115,6 +133,14 @@ export function Account() {
 
     </div>
   );
+}
+
+/** "Assinatura ativa até 12/12", "cancelada, vale até…", "Teste grátis até…". */
+function planStatusText(plan: Plan): string {
+  const until = plan.current_period_end ? formatDate(plan.current_period_end) : "";
+  if (plan.trial) return `Teste grátis até ${until}.`;
+  if (plan.cancela_no_fim) return `Assinatura cancelada: vale até ${until} e não cobra de novo.`;
+  return `Assinatura ativa${until ? ` até ${until}` : ""}.`;
 }
 
 /** Nome de cada tarefa do servidor no histórico. */
