@@ -10,6 +10,7 @@ import { emit } from "@/lib/bus";
 import { rest } from "@/lib/cloud";
 import { ago } from "@/lib/format";
 import { cn, warn } from "@/lib/utils";
+import { AdminDownloads, AdminNumbers } from "./AdminNumbers";
 import { FEEDBACK_STATUS, type Feedback } from "./Help";
 
 type Kind = "info" | "update" | "warning";
@@ -33,8 +34,10 @@ export function useIsAdmin(signedIn: boolean): boolean {
   return admin;
 }
 
-/** Configurações → Conta, só para dev: avisos para todo mundo e caixa de entrada da Ajuda. */
+/** Configurações → Conta, só para dev: números do negócio, avisos para todo mundo, caixa de entrada
+ *  da Ajuda e downloads por release. */
 export function AdminPanel() {
+  const [tab, setTab] = useState<"numeros" | "avisos" | "downloads">("numeros");
   return (
     <section className="space-y-5 rounded-2xl border border-primary/40 bg-card p-6 shadow-soft">
       <div className="flex items-center gap-3">
@@ -46,8 +49,17 @@ export function AdminPanel() {
           <p className="text-sm text-muted-foreground">Só a sua conta vê isto.</p>
         </div>
       </div>
-      <Announcements />
-      <Inbox />
+      <Segmented label="Painel do dev" value={tab} onChange={setTab} options={[["numeros", "Números"], ["avisos", "Avisos e Ajuda"], ["downloads", "Downloads"]]} />
+      <div className="@container">
+        {tab === "numeros" && <AdminNumbers />}
+        {tab === "avisos" && (
+          <div className="space-y-5">
+            <Announcements />
+            <Inbox />
+          </div>
+        )}
+        {tab === "downloads" && <AdminDownloads />}
+      </div>
     </section>
   );
 }

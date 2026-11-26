@@ -667,8 +667,17 @@ pub async fn remove_error(pool: State<'_, SqlitePool>, question_id: i32) -> AppR
 /// Gabarito errado, texto-base faltando etc.: a questão some das sessões (o histórico fica).
 #[tauri::command]
 #[specta::specta]
-pub async fn report_question(pool: State<'_, SqlitePool>, question_id: i32) -> AppResult<()> {
-    repo::report_question(&pool, question_id).await
+pub async fn report_question(app: AppHandle, pool: State<'_, SqlitePool>, question_id: i32) -> AppResult<()> {
+    let source = repo::report_question(&pool, question_id).await?;
+    // questão da nuvem do Grifo: o servidor conta o problema por modelo (qualidade da IA); sem esperar
+    if source.as_deref() == Some(Provider::Grifo.as_str()) {
+        tauri::async_runtime::spawn(async move {
+            if let Err(e) = crate::grifo_cloud::report_question(&app).await {
+                eprintln!("contar problema na nuvem: {e}");
+            }
+        });
+    }
+    Ok(())
 }
 
 #[derive(Debug, Serialize, specta::Type)]

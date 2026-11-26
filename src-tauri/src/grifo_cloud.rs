@@ -250,6 +250,22 @@ pub async fn info() -> AppResult<CloudAiInfo> {
     Ok(CloudAiInfo { available: true, on: v.get("ligada").and_then(Value::as_bool).unwrap_or(false), estimates: estimates_of(&v) })
 }
 
+/// "Problema" numa questão gerada pela nuvem: o servidor conta por modelo (o nível atual decide qual).
+pub async fn report_question(app: &AppHandle) -> AppResult<()> {
+    let level = level(app).await;
+    let a = app.state::<AccountState>().access().await?;
+    sys::http()
+        .post(format!("{}/rest/v1/rpc/report_ai_question", a.url))
+        .timeout(Duration::from_secs(15))
+        .header("apikey", &a.key)
+        .bearer_auth(&a.token)
+        .json(&json!({ "p_level": level.as_str() }))
+        .send()
+        .await?
+        .error_for_status()?;
+    Ok(())
+}
+
 /// Últimos usos da IA na nuvem da conta (Configurações → Conta).
 pub async fn history(account: &AccountState) -> AppResult<Vec<CoinUse>> {
     let a = account.access().await?;

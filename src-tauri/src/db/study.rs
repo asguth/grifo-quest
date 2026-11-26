@@ -465,12 +465,14 @@ pub async fn remove_error(pool: &SqlitePool, question_id: i32) -> AppResult<()> 
 }
 
 /// Questão com problema: sai das sessões e do caderno, mas o histórico de respostas fica.
-pub async fn report_question(pool: &SqlitePool, question_id: i32) -> AppResult<()> {
+/// Marca a questão com problema e devolve quem a escreveu (`questions.source`).
+pub async fn report_question(pool: &SqlitePool, question_id: i32) -> AppResult<Option<String>> {
+    let source: Option<String> = sqlx::query_scalar("SELECT source FROM questions WHERE id = ?").bind(question_id).fetch_optional(pool).await?;
     let mut tx = pool.begin().await?;
     sqlx::query("UPDATE questions SET reported = 1 WHERE id = ?").bind(question_id).execute(&mut *tx).await?;
     sqlx::query("DELETE FROM error_book WHERE question_id = ?").bind(question_id).execute(&mut *tx).await?;
     tx.commit().await?;
-    Ok(())
+    Ok(source)
 }
 
 // ---------- desempenho ----------
