@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { LevelUpOverlay } from "@/components/LevelUp";
 import { AnnouncementPopup } from "./Announcement";
 import { CloudNoticeHost } from "./CloudNotice";
+import { TermsGate } from "./TermsGate";
 import { CropHost } from "@/components/ImageCropper";
 import { ExternalLinkHost } from "@/components/ExternalLink";
 import Scenery from "@/components/Scenery";
@@ -165,6 +166,7 @@ export default function App() {
       <LevelUpOverlay />
       <AnnouncementPopup />
       <CloudNoticeHost />
+      <TermsGate />
       <CropHost />
       <ExternalLinkHost />
       {tour && (

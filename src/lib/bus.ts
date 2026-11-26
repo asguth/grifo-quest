@@ -25,6 +25,8 @@ type AppEvents = {
   announcements: undefined;
   /** Moedas disponíveis depois de uma resposta da nuvem do Grifo. */
   coins: number;
+  /** Mostrar de novo o pedido de aceite dos termos (a IA recusou por falta dele). */
+  terms: undefined;
 };
 
 type Name = keyof AppEvents;

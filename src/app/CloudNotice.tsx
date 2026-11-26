@@ -24,6 +24,10 @@ export function CloudNoticeHost() {
     toast(notice.text, "error", {
       label: action.label,
       onClick: () => {
+        if (action.kind === "termos") {
+          emit("terms");
+          return;
+        }
         if (action.kind === "economico") {
           setPref("cloud_model", "economico").then(
             () => toast("Pronto: a nuvem do Grifo agora usa o Econômico.", "success"),

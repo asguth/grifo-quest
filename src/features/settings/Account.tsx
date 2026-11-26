@@ -17,6 +17,8 @@ import { ago, formatDate } from "@/lib/format";
 import { getFlag, saveFlag } from "@/lib/prefs";
 import { useAccount } from "@/lib/access";
 import { AdminPanel, useIsAdmin } from "./AdminPanel";
+import { openLink } from "@/components/ExternalLink";
+import { acceptCurrentTerms, PRIVACY_URL, TERMS_URL } from "@/lib/terms";
 import { backupDate, CloudRestoreList } from "./CloudRestore";
 import { breathe } from "@/lib/motion";
 import { cn, errorMessage, warn } from "@/lib/utils";
@@ -276,13 +278,18 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const ready = !!email.trim() && !!password;
+  const [agreed, setAgreed] = useState(false);
+  const ready = !!email.trim() && !!password && agreed;
 
   const submit = async () => {
     setBusy(true);
     try {
       const s = await commands.accountSignInPassword(email, password);
       setPassword("");
+      // o aceite marcado aqui vai para o servidor (se falhar, a faixa dos termos pede de novo)
+      forgetCloudAccess();
+      await acceptCurrentTerms().catch((e) => warn("aceitar os termos", e));
+      emit("terms");
       onDone(s);
     } catch (e) {
       toastError(e);
@@ -325,6 +332,20 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
           <Label htmlFor="account-password">Senha</Label>
           <Input id="account-password" type="password" autoComplete="current-password" value={password} disabled={busy} onChange={(e) => setPassword(e.target.value)} className="h-10" />
         </div>
+        <label className="flex items-start gap-2 text-sm text-muted-foreground">
+          <input type="checkbox" className="mt-1 size-4 accent-[var(--primary)]" checked={agreed} disabled={busy} onChange={(e) => setAgreed(e.target.checked)} />
+          <span>
+            Li e aceito os{" "}
+            <button type="button" className="text-primary hover:underline" onClick={() => void openLink(TERMS_URL)}>
+              termos de uso
+            </button>{" "}
+            e a{" "}
+            <button type="button" className="text-primary hover:underline" onClick={() => void openLink(PRIVACY_URL)}>
+              política de privacidade
+            </button>
+            .
+          </span>
+        </label>
         <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || !ready}>
           <LogIn /> {busy ? "Entrando…" : "Entrar"}
         </Button>
