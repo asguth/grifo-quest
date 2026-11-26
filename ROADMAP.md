@@ -73,6 +73,9 @@ Um instalador só para todos: a nuvem vai dentro do app e é a conta com assinat
 
 ## Entregue
 
+### 0.7.0 (em andamento, branch `feat/monetizacao`)
+- **Licença**: código passa para a GNU AGPL-3.0 (`AGPL-3.0-only`); marcas em `TRADEMARKS.md`; DCO + rascunho de CLA em `CONTRIBUTING.md` (PRs externos fechados até a revisão).
+
 ### 0.2.3 (nov/2026)
 - **Tira-dúvidas** (aba do Estudo, "Pergunte ao Grifo"): chat com a IA sobre a matéria ou o tópico, usando o material do tópico; a resposta vem escrevendo (Ollama) e, se você sair da aba, o Grifinho avisa quando responder.
 - **Avisos** com o Grifinho flutuante e balão de fala (com botão de ação quando faz sentido).

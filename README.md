@@ -16,7 +16,7 @@
   <img alt="Windows 10/11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-2F6B8A">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-596579">
   <img alt="IA local" src="https://img.shields.io/badge/IA-local%20(Ollama)-237A57">
-  <a href="LICENSE"><img alt="Licença" src="https://img.shields.io/badge/licen%C3%A7a-todos%20os%20direitos%20reservados-8A3B3B"></a>
+  <a href="LICENSE"><img alt="Licença: AGPL-3.0" src="https://img.shields.io/badge/licen%C3%A7a-AGPL--3.0-2F6B8A"></a>
   <a href="https://buymeacoffee.com/asguth"><img alt="Buy Me a Coffee" src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-apoie-FFDD00?logo=buymeacoffee&logoColor=000"></a>
 </p>
 
@@ -44,8 +44,8 @@ acompanhando.
   guardadas num banco que cresce com você.
 - **Sessão do dia montada pelos seus pontos fracos**: taxa de erro recente × peso da matéria ×
   esquecimento × erros vencidos.
-- **Tudo no seu computador**: banco SQLite local, IA local grátis. Sem conta, sem nuvem, sem
-  telemetria.
+- **Tudo no seu computador**: banco SQLite local, IA local grátis. A conta é opcional; sem ela,
+  nada sai do seu PC e não há telemetria.
 - **Atualiza sozinho**: o app procura versões novas ao abrir e a cada 6 horas, baixa em segundo
   plano e mostra o botão **Atualizar** no menu lateral. Um clique instala e reabre o app.
 
@@ -122,9 +122,18 @@ pergunte *"como foi minha semana de estudos?"* ou *"quais tópicos eu devo revis
 ## Privacidade
 
 - Seus dados ficam em `%APPDATA%\dev.grifoquest.app\grifo.db`, no seu PC.
-- O app só acessa a internet para: feeds de notícias que você escolheu, atualizações do app
-  (GitHub), downloads que você pede em Integrações e o Claude quando você manda.
+- **A conta é opcional.** Sem conta, nada sai do seu PC: o app só acessa a internet para os
+  feeds de notícias que você escolheu, as atualizações do app (GitHub), os downloads que você
+  pede em Integrações e as IAs que você mesmo conectou (Claude, ChatGPT, chaves de API).
+- **Com conta** (Grifo Quest Cloud), vão para a nuvem só:
+  - e-mail e perfil da comunidade, publicações e mensagens: guardados no **Supabase** (banco e
+    arquivos);
+  - o backup do banco de estudos, se você assina e deixa o backup ligado: também no Supabase;
+  - o texto das tarefas que você manda para a **IA na nuvem do Grifo** (questões, explicações,
+    tira-dúvidas, sala de aula): processado pelo **Google Gemini**, como suboperador, só quando
+    você usa essa opção.
 - A voz é transcrita no seu PC (whisper.cpp na CPU); o áudio não sai da máquina.
+- Política completa: termos e privacidade em [grifoquest.com.br](https://grifoquest.com.br/privacidade).
 
 ## Limitações e responsabilidade
 
@@ -150,7 +159,10 @@ pergunte *"como foi minha semana de estudos?"* ou *"quais tópicos eu devo revis
 
 ## Perguntas frequentes
 
-**É de graça?** Sim. O instalador é gratuito para uso pessoal.
+**É de graça?** Sim. O app inteiro é grátis e roda no seu PC, com a IA local (Ollama) ou com as
+IAs que você já assina. A assinatura do Grifo Quest Cloud é opcional e cobre o que custa
+servidor: IA na nuvem (para quem não tem placa de vídeo), backup na nuvem e os extras da
+comunidade.
 
 **Preciso de placa de vídeo?** Não. Com placa de vídeo dedicada, o assistente inicial detecta a
 memória dela (4 a 32 GB) e sugere um modelo local que cabe. Sem placa dedicada, a IA local fica
@@ -166,8 +178,16 @@ banca definida, metade de cada.
 
 ## Para desenvolvedores
 
-O código está aqui para consulta (veja a [licença](#licença)). Stack: Tauri 2, Rust (sqlx,
-specta), React 19, Tailwind 4, shadcn, Motion, Recharts, Vitest.
+O código é livre sob a [AGPL-3.0](#licença). Stack: Tauri 2, Rust (sqlx, specta), React 19,
+Tailwind 4, shadcn, Motion, Recharts, Vitest.
+
+Forks não têm o `src-tauri/cloud.env` (endereço e chave publicável do servidor), então a nuvem
+fica desligada neles: conta, comunidade, backup e IA na nuvem somem da interface e o resto do
+app funciona igual. Antes de distribuir um fork, troque nome, ícone e mascote
+([TRADEMARKS.md](TRADEMARKS.md)).
+
+**Contribuições:** issues são bem-vindas. Pull requests de código ainda não são aceitos, até a
+revisão do acordo de contribuição ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ```sh
 pnpm install
@@ -184,8 +204,9 @@ Publicar uma versão: `node scripts/release.mjs 0.2.0 "notas"` (gera o instalado
 
 <img src="docs/marca/icone.png" alt="Ícone do Grifo Quest" width="96" align="left">
 
-O **Grifinho** e o nome **Grifo Quest** são marcas do projeto. Não use para sugerir que um
-material, app ou curso é oficial do Grifo Quest.
+O **Grifinho**, o nome **Grifo Quest**, o ícone e a arte são marcas do projeto e **não** entram
+na AGPL. Não use para sugerir que um material, app ou curso é oficial do Grifo Quest. Regras para
+forks e uso nominativo em [TRADEMARKS.md](TRADEMARKS.md).
 <br clear="left">
 
 ## Apoie o projeto
@@ -209,6 +230,10 @@ um erro.
 
 ## Licença
 
-© 2026 Alberto Guth (GT Design). **Todos os direitos reservados.** O código está visível para
-consulta; usar, copiar, modificar ou redistribuir exige autorização por escrito. O instalador
-oficial pode ser usado de graça para fins pessoais. Texto completo em [LICENSE](LICENSE).
+© 2026 Alberto Guth (GT Design). Código sob a **GNU AGPL-3.0** (`AGPL-3.0-only`), texto completo
+em [LICENSE](LICENSE).
+
+Em poucas palavras: você pode estudar, modificar e redistribuir o código; quem oferecer uma
+versão modificada como serviço (pela rede) precisa publicar o código dessa versão. Nome, mascote,
+ícone e arte ficam fora da licença ([TRADEMARKS.md](TRADEMARKS.md)). Os componentes de terceiros
+listados em [Créditos](#créditos) seguem as próprias licenças.

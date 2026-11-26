@@ -3,7 +3,7 @@ name = "grifo-quest"
 version = "0.6.1"
 description = "Monitor de estudos para concursos"
 authors = ["Alberto Guth"]
-license-file = "../LICENSE"
+license = "AGPL-3.0-only"
 edition = "2024"
 
 [lib]

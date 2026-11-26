@@ -42,7 +42,7 @@
     "vite": "^8.0.16",
     "vitest": "^5.1.1"
   },
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "AGPL-3.0-only",
   "author": "Alberto Guth",
   "repository": "github:asguth/grifo-quest"
 }

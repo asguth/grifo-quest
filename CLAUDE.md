@@ -1,6 +1,6 @@
 # Grifo Quest — notas para o Claude
 
-App desktop (Tauri 2) de monitoramento de estudos para concursos. Windows primeiro. Repo público `asguth/grifo-quest`, licença restritiva (todos os direitos reservados, ver LICENSE).
+App desktop (Tauri 2) de monitoramento de estudos para concursos. Windows primeiro. Repo público `asguth/grifo-quest`, código AGPL-3.0-only (LICENSE); nome, mascote, ícone e arte fora da licença (TRADEMARKS.md). PRs externos fechados até revisar o CLA (CONTRIBUTING.md). Arquivo novo leva `// SPDX-License-Identifier: AGPL-3.0-only`.
 Commit/push só quando o usuário pedir. Ao fim de cada etapa: build sem warnings, testes, parar para validação.
 
 ## Comandos
