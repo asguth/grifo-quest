@@ -19,6 +19,8 @@ import { useAccount } from "@/lib/access";
 import { AdminPanel, useIsAdmin } from "./AdminPanel";
 import { openLink } from "@/components/ExternalLink";
 import { acceptCurrentTerms, PRIVACY_URL, TERMS_URL } from "@/lib/terms";
+import { inviteMessage, looksLikeInvite, normalizeInvite, redeemInvite } from "@/lib/invite";
+import { Segmented } from "@/components/Segmented";
 import { backupDate, CloudRestoreList } from "./CloudRestore";
 import { breathe } from "@/lib/motion";
 import { cn, errorMessage, warn } from "@/lib/utils";
@@ -273,24 +275,57 @@ function Perk({ icon, title, text, soon }: { icon: ReactNode; title: string; tex
   );
 }
 
-/** Login do Grifo Quest Cloud. `bare`: sem moldura nem mascote (dentro do assistente inicial). */
+/**
+ * Login e cadastro do Grifo Quest Cloud. `bare`: sem moldura nem mascote (dentro do assistente).
+ * Padrão: código de 6 dígitos no e-mail (cria a conta na primeira vez; convite do beta opcional).
+ * "Senha" fica para contas criadas no painel. Os dois pedem o aceite dos termos.
+ */
 export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; bare?: boolean }) {
+  const [mode, setMode] = useState<"codigo" | "senha">("codigo");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [invite, setInvite] = useState("");
+  const [code, setCode] = useState("");
+  const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [agreed, setAgreed] = useState(false);
-  const ready = !!email.trim() && !!password && agreed;
+  const inviteCode = normalizeInvite(invite);
+  const inviteOk = !inviteCode || looksLikeInvite(inviteCode);
+  const ready =
+    agreed && !!email.trim() && (mode === "senha" ? !!password : sent ? code.replace(/\D/g, "").length >= 6 : inviteOk);
+
+  /** Depois de entrar: aceite dos termos e convite no servidor (se falharem, a faixa e o suporte resolvem). */
+  async function finish(s: AccountStatus) {
+    forgetCloudAccess();
+    await acceptCurrentTerms().catch((e) => warn("aceitar os termos", e));
+    if (inviteCode) {
+      try {
+        const m = inviteMessage(await redeemInvite(inviteCode));
+        toast(m.text, m.good ? "success" : "info");
+      } catch (e) {
+        warn("usar o convite", e);
+      }
+    }
+    emit("terms");
+    onDone(s);
+  }
 
   const submit = async () => {
     setBusy(true);
     try {
-      const s = await commands.accountSignInPassword(email, password);
-      setPassword("");
-      // o aceite marcado aqui vai para o servidor (se falhar, a faixa dos termos pede de novo)
-      forgetCloudAccess();
-      await acceptCurrentTerms().catch((e) => warn("aceitar os termos", e));
-      emit("terms");
-      onDone(s);
+      if (mode === "senha") {
+        const s = await commands.accountSignInPassword(email, password);
+        setPassword("");
+        await finish(s);
+      } else if (!sent) {
+        await commands.accountSendCode(email);
+        setSent(true);
+        toast("Código enviado. Confira a caixa de entrada (e o spam).", "success");
+      } else {
+        const s = await commands.accountVerifyCode(email, code);
+        setCode("");
+        await finish(s);
+      }
     } catch (e) {
       toastError(e);
     } finally {
@@ -298,56 +333,109 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
     }
   };
 
+  const terms = (
+    <label className="flex items-start gap-2 text-sm text-muted-foreground">
+      <input type="checkbox" className="mt-1 size-4 accent-[var(--primary)]" checked={agreed} disabled={busy} onChange={(e) => setAgreed(e.target.checked)} />
+      <span>
+        Li e aceito os{" "}
+        <button type="button" className="text-primary hover:underline" onClick={() => void openLink(TERMS_URL)}>
+          termos de uso
+        </button>{" "}
+        e a{" "}
+        <button type="button" className="text-primary hover:underline" onClick={() => void openLink(PRIVACY_URL)}>
+          política de privacidade
+        </button>
+        .
+      </span>
+    </label>
+  );
+
   return (
     <section className={cn("space-y-6", !bare && "rounded-2xl border border-border bg-card p-7 shadow-soft")}>
       {bare ? (
         <p className="rounded-xl bg-secondary/60 px-4 py-3 text-sm">
-          <b>Beta fechado:</b> por enquanto só quem está testando o Grifo Quest Cloud tem conta. Sem conta, o app funciona completo no seu PC: é só pular.
+          Crie sua conta com o e-mail (7 dias grátis da IA na nuvem e do backup, sem cartão; com convite do beta, 14 dias). Sem conta, o app funciona
+          completo no seu PC: é só pular.
         </p>
       ) : (
-      <div className="flex flex-col items-center gap-3 text-center">
-        <motion.div {...breathe}>
-          <Mascot look="crown" scale={5} />
-        </motion.div>
-        <div className="max-w-md space-y-1">
-          <h2 className="retro text-xs text-primary">Grifo Quest Cloud</h2>
-          <p className="text-sm text-muted-foreground">Entre para usar a comunidade e o backup na nuvem. É opcional: sem conta, o app funciona igual no seu PC.</p>
-          <p className="text-xs text-muted-foreground">Por enquanto só os beta testers têm conta.</p>
+        <div className="flex flex-col items-center gap-3 text-center">
+          <motion.div {...breathe}>
+            <Mascot look="crown" scale={5} />
+          </motion.div>
+          <div className="max-w-md space-y-1">
+            <h2 className="retro text-xs text-primary">Grifo Quest Cloud</h2>
+            <p className="text-sm text-muted-foreground">
+              Entre ou crie sua conta para usar a IA na nuvem, o backup e a comunidade. É opcional: sem conta, o app funciona igual no seu PC.
+            </p>
+            <p className="text-xs text-muted-foreground">Conta nova ganha 7 dias grátis, sem cartão.</p>
+          </div>
         </div>
-      </div>
       )}
 
       <form
         className="mx-auto max-w-md space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (ready) void submit();
+          if (ready && !busy) void submit();
         }}
       >
+        <Segmented
+          label="Como entrar"
+          value={mode}
+          onChange={(m) => {
+            setMode(m);
+            setSent(false);
+          }}
+          options={[
+            ["codigo", "Código no e-mail"],
+            ["senha", "Senha"],
+          ]}
+        />
         <div className="space-y-1.5">
           <Label htmlFor="account-email">E-mail</Label>
-          <Input id="account-email" type="email" autoComplete="email" autoFocus value={email} disabled={busy} onChange={(e) => setEmail(e.target.value)} className="h-10" />
+          <Input
+            id="account-email"
+            type="email"
+            autoComplete="email"
+            autoFocus
+            value={email}
+            disabled={busy || sent}
+            onChange={(e) => setEmail(e.target.value)}
+            className="h-10"
+          />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="account-password">Senha</Label>
-          <Input id="account-password" type="password" autoComplete="current-password" value={password} disabled={busy} onChange={(e) => setPassword(e.target.value)} className="h-10" />
-        </div>
-        <label className="flex items-start gap-2 text-sm text-muted-foreground">
-          <input type="checkbox" className="mt-1 size-4 accent-[var(--primary)]" checked={agreed} disabled={busy} onChange={(e) => setAgreed(e.target.checked)} />
-          <span>
-            Li e aceito os{" "}
-            <button type="button" className="text-primary hover:underline" onClick={() => void openLink(TERMS_URL)}>
-              termos de uso
-            </button>{" "}
-            e a{" "}
-            <button type="button" className="text-primary hover:underline" onClick={() => void openLink(PRIVACY_URL)}>
-              política de privacidade
+        {mode === "senha" ? (
+          <div className="space-y-1.5">
+            <Label htmlFor="account-password">Senha</Label>
+            <Input id="account-password" type="password" autoComplete="current-password" value={password} disabled={busy} onChange={(e) => setPassword(e.target.value)} className="h-10" />
+          </div>
+        ) : sent ? (
+          <div className="space-y-1.5">
+            <Label htmlFor="account-code">Código de 6 dígitos</Label>
+            <Input
+              id="account-code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              autoFocus
+              value={code}
+              disabled={busy}
+              onChange={(e) => setCode(e.target.value)}
+              className="tabular h-10 tracking-[0.4em]"
+            />
+            <button type="button" className="text-xs text-muted-foreground hover:text-foreground" disabled={busy} onClick={() => setSent(false)}>
+              Trocar o e-mail ou pedir outro código
             </button>
-            .
-          </span>
-        </label>
+          </div>
+        ) : (
+          <div className="space-y-1.5">
+            <Label htmlFor="account-invite">Convite do beta (opcional)</Label>
+            <Input id="account-invite" placeholder="GRIFO-XXXX-XXXX" value={invite} disabled={busy} onChange={(e) => setInvite(e.target.value)} className="h-10 uppercase" />
+            {!inviteOk && <p className="text-xs text-destructive">O convite tem o formato GRIFO-XXXX-XXXX.</p>}
+          </div>
+        )}
+        {terms}
         <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || !ready}>
-          <LogIn /> {busy ? "Entrando…" : "Entrar"}
+          <LogIn /> {busy ? "Aguarde…" : mode === "codigo" && !sent ? "Enviar código" : "Entrar"}
         </Button>
       </form>
       {!bare && <Perks />}

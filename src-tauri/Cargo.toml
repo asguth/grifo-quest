@@ -1,6 +1,6 @@
 [package]
 name = "grifo-quest"
-version = "0.6.1"
+version = "0.7.0-beta.1"
 description = "Monitor de estudos para concursos"
 authors = ["Alberto Guth"]
 license = "AGPL-3.0-only"

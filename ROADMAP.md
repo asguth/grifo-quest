@@ -72,7 +72,8 @@ Um instalador só para todos: a nuvem vai dentro do app e é a conta com assinat
 
 ## Entregue
 
-### 0.7.0 (em andamento, branch `feat/monetizacao`)
+### 0.7.0 (em andamento, branch `feat/monetizacao`; beta fechado `0.7.0-beta.1`)
+- **Beta fechado**: conta nova pelo **código no e-mail** (o modo padrão do login; senha continua para contas do painel) com convite opcional `GRIFO-XXXX-XXXX` → 14 dias e 3.000 moedas (`rpc/redeem_invite`, uma vez por código e por conta); 30 convites gerados no servidor (lista fora do git).
 - **Licença**: código passa para a GNU AGPL-3.0 (`AGPL-3.0-only`); marcas em `TRADEMARKS.md`; DCO + rascunho de CLA em `CONTRIBUTING.md` (PRs externos fechados até a revisão).
 - **Release no CI**: tag `vX.Y.Z` → GitHub Actions compila, assina na SignPath (quando aprovada), refaz o `.sig` do updater e publica; `-beta.N` sai como prerelease fora do canal estável. `release.mjs` só cria a tag (`--local` para emergência). Política em `CODE_SIGNING.md`.
 - **Moedas (servidor)**: planos (Escudeiro mensal R$ 19,90 / anual R$ 149, Ancestral fundador R$ 99 com 100 vagas), assinaturas `trial/active/grace/canceled/expired`, teste grátis de 7 dias com 1.500 moedas, livro-razão com reserva (pior caso) e liquidação (custo real, `ceil`), tetos diários do usuário e global, chave geral `ia_nuvem_ligada`. Testado num Postgres real (concorrência, idempotência, conservação) no `grifo-cloud/tests`.
