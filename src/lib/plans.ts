@@ -33,7 +33,8 @@ export const cancelSubscription = (motivo: string, texto: string) =>
   callFunction<{ ok: boolean; ate: string | null }>("cancel", { motivo, texto: texto.trim() || null });
 
 export function price(cents: number): string {
-  return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  // o Intl põe espaço não separável depois do "R$"; espaço comum fica igual em todo texto e teste
+  return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).replace(/\s/g, " ");
 }
 
 /** "R$ 19,90/mês", "R$ 149,00/ano", "R$ 99,00 no 1º ano". */

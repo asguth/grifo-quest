@@ -73,6 +73,7 @@ Um instalador só para todos: a nuvem vai dentro do app e é a conta com assinat
 ## Entregue
 
 ### 0.7.0 (em andamento, branch `feat/monetizacao`; beta fechado `0.7.0-beta.1`)
+- **Pagamento (Mercado Pago)**: Config → Conta mostra os planos com preço e vagas do servidor; mensal = assinatura recorrente no cartão, anual e fundador = pagamento único (Pix ou cartão) com aviso de renovação 15 dias antes; vaga de fundador reservada 30 min com trava (a última não vende duas vezes); webhook confere a assinatura HMAC e consulta a API (não confia no aviso), idempotente; estorno zera as moedas não usadas; cancelar pelo app (motivo opcional) mantém o acesso até o fim; garantia de 7 dias. Pagamento atrás de um adaptador (`_shared/billing.ts`): trocar de conta ou de provedor não muda o app.
 - **Beta fechado**: conta nova pelo **código no e-mail** (o modo padrão do login; senha continua para contas do painel) com convite opcional `GRIFO-XXXX-XXXX` → 14 dias e 3.000 moedas (`rpc/redeem_invite`, uma vez por código e por conta); 30 convites gerados no servidor (lista fora do git).
 - **Licença**: código passa para a GNU AGPL-3.0 (`AGPL-3.0-only`); marcas em `TRADEMARKS.md`; DCO + rascunho de CLA em `CONTRIBUTING.md` (PRs externos fechados até a revisão).
 - **Release no CI**: tag `vX.Y.Z` → GitHub Actions compila, assina na SignPath (quando aprovada), refaz o `.sig` do updater e publica; `-beta.N` sai como prerelease fora do canal estável. `release.mjs` só cria a tag (`--local` para emergência). Política em `CODE_SIGNING.md`.
