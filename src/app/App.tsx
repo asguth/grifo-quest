@@ -146,6 +146,7 @@ export default function App() {
           </AnimatePresence>
 
           <div className={`@container relative mx-auto max-w-6xl px-8 pb-7 transition-[padding] duration-500 ${scenery ? "pt-44" : "pt-7"}`}>
+            <TermsGate />
             <Suspense fallback={<ScreenSkeleton />}>
               <AnimatePresence mode="wait">
                 <PageTransition key={slot}>
@@ -168,7 +169,6 @@ export default function App() {
       <LevelUpOverlay />
       <AnnouncementPopup />
       <CloudNoticeHost />
-      <TermsGate />
       <LegalHost />
       <SignInHost />
       <CropHost />

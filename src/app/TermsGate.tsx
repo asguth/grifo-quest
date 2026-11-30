@@ -60,17 +60,20 @@ export function TermsGate() {
   }
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-4 z-30 flex justify-center px-4">
+    // dentro da coluna de conteúdo (App): mesma largura das telas, acima delas
+    <div className="relative z-10">
       <AnimatePresence>
         {prompt && (
           <motion.div
             role="dialog"
             aria-labelledby="terms-title"
-            initial={{ y: -80, opacity: 0, scale: 0.96 }}
-            animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: -40, opacity: 0, transition: { duration: 0.15 } }}
-            transition={spring.bouncy}
-            className="pointer-events-auto relative flex w-full max-w-xl items-start gap-3 rounded-2xl border border-border bg-card/95 p-4 pr-11 shadow-lift backdrop-blur-xl"
+            initial={{ y: -16, opacity: 0, height: 0 }}
+            animate={{ y: 0, opacity: 1, height: "auto" }}
+            exit={{ y: -12, opacity: 0, height: 0, transition: { duration: 0.15 } }}
+            transition={spring.soft}
+            className="mb-4 overflow-hidden"
+          >
+            <div className="relative flex w-full items-start gap-4 rounded-2xl border border-border bg-card/95 p-5 pr-12 shadow-lift backdrop-blur-xl"
           >
             <Mascot look="cap" scale={3} />
             <div className="min-w-0 flex-1 space-y-2">
@@ -102,6 +105,7 @@ export function TermsGate() {
             >
               <X className="size-4" />
             </button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
