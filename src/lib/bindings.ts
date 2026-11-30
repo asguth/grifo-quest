@@ -27,6 +27,10 @@ export const commands = {
 	cloudDeleteBackup: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("cloud_delete_backup", { name }, options),
 	/**  Avisos do dev para todo mundo (com ou sem conta). */
 	announcements: (options?: InvokeOptions) => __TAURI_INVOKE<Announcement[]>("announcements", undefined, options),
+	/**  O @ da comunidade está livre? (funciona sem conta: o cadastro confere antes de criar) */
+	handleAvailable: (handle: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("handle_available", { handle }, options),
+	/**  Conta que este aparelho (ou esta conta) viu o aviso. Erro de rede não importa. */
+	announcementSeen: (id: string, device: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("announcement_seen", { id, device }, options),
 	/**  Preço em moedas de cada tarefa na IA na nuvem do Grifo (não precisa de conta). */
 	cloudAiInfo: (options?: InvokeOptions) => __TAURI_INVOKE<CloudAiInfo_Serialize>("cloud_ai_info", undefined, options),
 	/**  Últimos usos da IA na nuvem (Configurações → Conta). */

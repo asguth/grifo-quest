@@ -1,6 +1,6 @@
 # Termos de Uso do Grifo Quest
 
-Versão **2026-11-27** · em vigor a partir de 27 de novembro de 2026
+Versão **2026-11-30** · em vigor a partir de 30 de novembro de 2026
 
 > Rascunho escrito em linguagem simples. Trechos marcados com **[REVISAR]** dependem de decisão do
 > titular ou de revisão por advogado antes do lançamento pago.
@@ -18,7 +18,8 @@ O Grifo Quest é um app para Windows que organiza os estudos para concursos púb
   Google**. Sem conta, o app funciona completo no seu PC.
 - Com conta, a **comunidade é grátis** (mural, fóruns, amigos e mensagens). A IA na nuvem e o backup
   na nuvem vêm com o teste grátis ou com a assinatura.
-- Para criar conta você precisa ter **18 anos ou mais**, ou autorização de um responsável. **[REVISAR]**
+- A conta é só para quem tem **18 anos ou mais**. No cadastro (com e-mail ou com o Google) pedimos
+  seu @ da comunidade, celular e data de nascimento, e esses dados precisam ser verdadeiros.
 - Você é responsável pela sua senha (ou pela sua conta Google) e pelo que publica na comunidade.
 
 ## 3. Assinatura e teste grátis

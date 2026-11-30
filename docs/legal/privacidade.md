@@ -1,6 +1,6 @@
 # Política de Privacidade do Grifo Quest
 
-Versão **2026-11-27** · em vigor a partir de 27 de novembro de 2026
+Versão **2026-11-30** · em vigor a partir de 30 de novembro de 2026
 
 > Rascunho em linguagem simples, segundo a LGPD (Lei 13.709/2018). Trechos marcados com
 > **[REVISAR]** dependem de decisão do titular ou de revisão por advogado.
@@ -23,6 +23,7 @@ Canal para qualquer pedido sobre os seus dados: **contato@grifoquest.com.br**.
 |---|---|---|
 | E-mail, senha (guardada só como hash, nunca em texto) e identificador da conta; com o Google, também nome e foto da conta Google | Entrar, avisos da conta e da assinatura | Execução de contrato |
 | Perfil da comunidade (nome, @, foto, capa, bio, cargo), publicações, comentários, mensagens privadas, amizades, comunidades | Funcionar a comunidade | Execução de contrato |
+| Celular e data de nascimento (pedidos no cadastro; **ninguém da comunidade vê**) | Confirmar que você tem 18 anos ou mais; contato sobre a conta e a assinatura; prevenir contas falsas e abuso | Execução de contrato; legítimo interesse |
 | Assinatura, pagamentos (status, plano, datas; **nunca** dados do cartão) | Liberar o plano, cobrar, emitir comprovantes, cumprir obrigações fiscais | Execução de contrato; obrigação legal |
 | Moedas e uso da IA (tarefa, modelo, tokens, custo, data) | Cobrar o uso, limitar abuso, calcular preços | Execução de contrato; legítimo interesse |
 | Texto enviado à IA na nuvem (pedido do app com o tópico, a questão, a sua dúvida, a sua fala na sala de aula) | Gerar a resposta | Execução de contrato |
@@ -90,8 +91,9 @@ de serviço nunca vão dentro do app.
 
 ## 9. Crianças e adolescentes
 
-O Grifo Quest é feito para adultos que estudam para concursos. Não coletamos dados de menores de 18
-anos de forma intencional. **[REVISAR]**
+O Grifo Quest é só para maiores de 18 anos. O cadastro pede a data de nascimento e recusa quem
+tem menos de 18 (também ao entrar com o Google). Se soubermos de uma conta de menor de idade,
+excluímos a conta e os dados dela.
 
 ## 10. Mudanças
 

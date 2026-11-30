@@ -99,16 +99,19 @@ export function RankChart({ data, label, names = {} }: { data: Record<string, nu
 
 /** Margem do P90 por plano contra o limite (linha tracejada). Acima do limite: cor de alerta + rótulo. */
 export function MarginChart({ data, limit, names }: { data: Record<string, Margin>; limit: number; names: Record<string, string> }) {
-  const rows = Object.entries(data).map(([k, m]) => ({ name: names[k] ?? k, v: Math.round(m.margem * 1000) / 10, over: m.margem > limit }));
+  // só os planos à venda (`names`); os que saíram de venda não têm mais o que medir
+  const rows = Object.entries(data)
+    .filter(([k]) => k in names)
+    .map(([k, m]) => ({ name: names[k], v: Math.round(m.margem * 1000) / 10, over: m.margem > limit }));
   if (rows.length === 0) return <EmptyChart text="Sem planos com uso." />;
   const max = Math.max(limit * 100 * 1.6, ...rows.map((r) => r.v));
   return (
-    <ResponsiveContainer width="100%" height={rows.length * 40 + 40}>
-      <BarChart data={rows} layout="vertical" margin={{ top: 8, right: 48, left: 8, bottom: 8 }}>
+    <ResponsiveContainer width="100%" height={rows.length * 40 + 60}>
+      <BarChart data={rows} layout="vertical" margin={{ top: 26, right: 48, left: 8, bottom: 8 }}>
         <XAxis type="number" domain={[0, Math.ceil(max)]} unit="%" {...axis} />
         <YAxis type="category" dataKey="name" width={130} {...axis} tick={{ fill: "var(--foreground)", fontSize: 12 }} />
         <Tooltip {...tooltip} formatter={(v) => [`${v}% do líquido do plano`, "Custo P90"]} />
-        <ReferenceLine x={limit * 100} stroke="var(--muted-foreground)" strokeDasharray="4 4" label={{ value: `limite ${Math.round(limit * 100)}%`, position: "top", fill: "var(--muted-foreground)", fontSize: 11 }} />
+        <ReferenceLine x={limit * 100} stroke="var(--muted-foreground)" strokeDasharray="4 4" label={{ value: `limite ${Math.round(limit * 100)}%`, position: "top", offset: 10, fill: "var(--muted-foreground)", fontSize: 11 }} />
         <Bar dataKey="v" radius={[0, 4, 4, 0]} maxBarSize={16} label={{ position: "right", fill: "var(--foreground)", fontSize: 11, formatter: (v: unknown) => `${v}%` }}>
           {rows.map((r) => (
             <Cell key={r.name} fill={r.over ? "var(--destructive)" : PRIMARY} />

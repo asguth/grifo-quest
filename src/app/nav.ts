@@ -26,8 +26,8 @@ export function badgeOf(b: NavBadges): Partial<Record<SlotId, number>> {
   return { mundo: b.unread_news, sala: b.reviews_due, foco: b.study_due };
 }
 
-/** Telas visíveis: Comunidade só com conta (build Cloud); Admin só para a conta de admin (o
- *  servidor recusa os outros de qualquer jeito). */
-export function visibleSlots(community: boolean, admin = false) {
-  return SLOTS.filter((s) => (s.id !== "comunidade" || community) && (s.id !== "admin" || admin));
+/** Telas visíveis: Comunidade em todo build com nuvem (sem conta, abrir pede login); Admin só para
+ *  a conta de admin (o servidor recusa os outros de qualquer jeito). */
+export function visibleSlots(cloud: boolean, admin = false) {
+  return SLOTS.filter((s) => (s.id !== "comunidade" || cloud) && (s.id !== "admin" || admin));
 }

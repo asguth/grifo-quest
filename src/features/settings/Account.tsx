@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { CloudUpload, Eye, EyeOff, Loader2, LogIn, LogOut, Palette, ShieldCheck, Sparkles, UserPlus, Users } from "lucide-react";
+import { CloudUpload, Loader2, LogIn, LogOut, Palette, ShieldCheck, Sparkles, UserPlus, Users } from "lucide-react";
 import { Mascot } from "@/components/Mascot";
 import { PersonPhoto } from "@/components/PersonPhoto";
 import { TierBadge } from "@/components/TierBadge";
@@ -25,6 +25,8 @@ import { CancelPlan, PlanCards } from "./Plans";
 import { needsRenewal, showPlans } from "@/lib/plans";
 import { breathe } from "@/lib/motion";
 import { cn, errorMessage, warn } from "@/lib/utils";
+import { completeSignup, detailsProblems, parseBirth, passwordOk } from "@/lib/signup";
+import { DetailsFields, EMPTY_DETAILS, PasswordInput, PasswordMeter, useHandleCheck, type DetailsDraft } from "./SignupFields";
 
 /** Este build tem a nuvem? (a versão base responde que não e a aba Conta nem aparece) */
 export function useCloudAvailable(): boolean {
@@ -341,11 +343,19 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
   const [mode, setMode] = useState<"entrar" | "criar">("entrar");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [show, setShow] = useState(false);
+  const [confirm, setConfirm] = useState("");
+  const [details, setDetails] = useState<DetailsDraft>(EMPTY_DETAILS);
   const [busy, setBusy] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [waitingGoogle, setWaitingGoogle] = useState(false);
-  const ready = agreed && !!email.trim() && password.length >= (mode === "criar" ? 8 : 1);
+  const creating = mode === "criar";
+  const handleState = useHandleCheck(creating ? details.handle : "");
+  const problems = creating ? detailsProblems(details) : [];
+  const mismatch = creating && confirm.length > 0 && confirm !== password;
+  const ready =
+    agreed &&
+    !!email.trim() &&
+    (creating ? passwordOk(password) && confirm === password && problems.length === 0 && handleState !== "taken" : password.length >= 1);
 
   /** Depois de entrar: grava o aceite dos termos no servidor (se falhar, a faixa pede de novo). */
   async function finish(s: AccountStatus) {
@@ -372,8 +382,26 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
   const submit = async () => {
     setBusy(true);
     try {
-      const s = mode === "criar" ? await commands.accountSignUpPassword(email, password) : await commands.accountSignInPassword(email, password);
+      if (!creating) {
+        const s = await commands.accountSignInPassword(email, password);
+        setPassword("");
+        await finish(s);
+        return;
+      }
+      // confere o @ antes de criar a conta (senão a conta nasce e o @ falha depois)
+      if (!(await commands.handleAvailable(details.handle))) {
+        toast("Esse @ já é de alguém. Tente outro.", "error");
+        return;
+      }
+      const birth = parseBirth(details.birthText);
+      const s = await commands.accountSignUpPassword(email, password);
       setPassword("");
+      setConfirm("");
+      forgetCloudAccess();
+      if (s.signed_in && birth) {
+        // se falhar aqui, a tela "Complete seu cadastro" pede de novo
+        await completeSignup({ handle: details.handle, phone: details.phone, birth, name: details.name }).catch((e) => warn("completar o cadastro", e));
+      }
       await finish(s);
     } catch (e) {
       toastError(e);
@@ -408,7 +436,7 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
         <label className="flex cursor-pointer items-start gap-2 rounded-xl bg-secondary/50 px-3 py-2.5 text-sm text-muted-foreground">
           <input type="checkbox" className="mt-1 size-4 accent-[var(--primary)]" checked={agreed} disabled={busy} onChange={(e) => setAgreed(e.target.checked)} />
           <span>
-            Li e aceito os{" "}
+            Tenho 18 anos ou mais, li e aceito os{" "}
             <button type="button" className="text-primary hover:underline" onClick={() => openLegal("termos")}>
               termos de uso
             </button>{" "}
@@ -438,38 +466,34 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
             ["criar", "Criar conta"],
           ]}
         />
+        {creating && <DetailsFields value={details} onChange={setDetails} disabled={busy} handleState={handleState} />}
         <div className="space-y-1.5">
           <Label htmlFor="account-email">E-mail</Label>
           <Input id="account-email" type="email" autoComplete="email" value={email} disabled={busy} onChange={(e) => setEmail(e.target.value)} className="h-10" />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="account-password">Senha</Label>
-          <div className="relative">
-            <Input
-              id="account-password"
-              type={show ? "text" : "password"}
-              autoComplete={mode === "criar" ? "new-password" : "current-password"}
-              value={password}
-              disabled={busy}
-              onChange={(e) => setPassword(e.target.value)}
-              className="h-10 pr-10"
-            />
-            <button
-              type="button"
-              aria-label={show ? "Esconder a senha" : "Mostrar a senha"}
-              className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:text-foreground"
-              onClick={() => setShow((v) => !v)}
-            >
-              {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-            </button>
-          </div>
-          {mode === "criar" && <p className="text-xs text-muted-foreground">Pelo menos 8 caracteres, com letras e números.</p>}
+          <PasswordInput id="account-password" value={password} onChange={setPassword} disabled={busy} autoComplete={creating ? "new-password" : "current-password"} />
         </div>
+        {creating && (
+          <>
+            <PasswordMeter password={password} />
+            <div className="space-y-1.5">
+              <Label htmlFor="account-confirm">Confirme a senha</Label>
+              <PasswordInput id="account-confirm" value={confirm} onChange={setConfirm} disabled={busy} autoComplete="new-password" invalid={mismatch} />
+              {mismatch && <p className="text-xs text-destructive">As senhas não são iguais.</p>}
+            </div>
+          </>
+        )}
         <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || !ready}>
-          {busy && !waitingGoogle ? <Loader2 className="animate-spin" /> : mode === "criar" ? <UserPlus /> : <LogIn />}
-          {mode === "criar" ? "Criar conta" : "Entrar"}
+          {busy && !waitingGoogle ? <Loader2 className="animate-spin" /> : creating ? <UserPlus /> : <LogIn />}
+          {creating ? "Criar conta" : "Entrar"}
         </Button>
-        {!agreed && <p className="text-center text-xs text-muted-foreground">Marque o aceite dos termos (no topo) para continuar.</p>}
+        {!agreed ? (
+          <p className="text-center text-xs text-muted-foreground">Marque o aceite dos termos (no topo) para continuar.</p>
+        ) : (
+          creating && problems.length > 0 && <p className="text-center text-xs text-muted-foreground">{problems[0]}</p>
+        )}
       </form>
       {!bare && <Perks />}
     </section>

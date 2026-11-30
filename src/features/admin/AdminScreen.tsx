@@ -24,7 +24,8 @@ import { cn, warn } from "@/lib/utils";
 import { Announcements, Inbox } from "@/features/settings/AdminPanel";
 import { ChartCard, DailyChart, DownloadsChart, MarginChart, RankChart, SERIES, SignupsChart } from "./charts";
 
-const PLAN_NAMES: Record<string, string> = { escudeiro_mensal: "Escudeiro mensal", escudeiro_anual: "Escudeiro anual", ancestral: "Ancestral" };
+/** Planos à venda (o gráfico de margem mostra só estes). */
+const PLAN_NAMES: Record<string, string> = { escudeiro_mensal: "Escudeiro mensal" };
 const REASONS: Record<string, string> = { caro: "Ficou caro", nao_uso: "Quase não uso", ia_fraca: "IA não ajudou", passei: "Passei!", desisti: "Parei de estudar", outro: "Outro" };
 const TASKS = ["questoes", "explicar", "tira_duvidas", "sala_avaliador_aluno", "resumo", "flashcards", "materias_cargo"];
 

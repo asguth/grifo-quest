@@ -7,6 +7,8 @@ import { TermsGate } from "./TermsGate";
 import { LegalHost } from "./LegalHost";
 import { SignInHost } from "./SignInHost";
 import { BetaWelcome } from "./BetaWelcome";
+import { SignupGate } from "./SignupGate";
+import { requireSignIn } from "@/lib/signin";
 import { CropHost } from "@/components/ImageCropper";
 import { ExternalLinkHost } from "@/components/ExternalLink";
 import Scenery from "@/components/Scenery";
@@ -142,7 +144,7 @@ export default function App() {
   });
 
   useKey((e) => {
-    const target = visibleSlots(community, account.admin)[Number(e.key) - 1];
+    const target = visibleSlots(account.available, account.admin)[Number(e.key) - 1];
     if (target && !digitsClaimed()) setSlot(target.id);
   });
 
@@ -199,7 +201,7 @@ export default function App() {
                     {slot === "materias" && <SubjectsScreen />}
                     {slot === "mundo" && <WorldScreen />}
                     {slot === "config" && <SettingsScreen />}
-                    {slot === "comunidade" && community && <CommunityScreen />}
+                    {slot === "comunidade" && (community ? <CommunityScreen /> : <CommunityLogin onCancel={back} />)}
                     {slot === "admin" && account.admin && <AdminScreen />}
                   </ScreenBoundary>
                 </PageTransition>
@@ -215,6 +217,7 @@ export default function App() {
       <LegalHost />
       <SignInHost />
       <BetaWelcome />
+      <SignupGate signedIn={account.signedIn} userId={account.id} />
       <CropHost />
       <ExternalLinkHost />
       {tour && (
@@ -228,4 +231,18 @@ export default function App() {
       )}
     </>
   );
+}
+
+/** Comunidade sem conta: abre o popup de login; fechar volta para a tela anterior. */
+function CommunityLogin({ onCancel }: { onCancel: () => void }) {
+  useEffect(() => {
+    let live = true;
+    void requireSignIn("A comunidade é grátis: entre ou crie sua conta para participar.").then((ok) => {
+      if (live && !ok) onCancel();
+    });
+    return () => {
+      live = false;
+    };
+  }, [onCancel]);
+  return <ScreenSkeleton />;
 }

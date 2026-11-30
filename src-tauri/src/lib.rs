@@ -47,6 +47,8 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         account::cloud_restore_check,
         account::cloud_delete_backup,
         account::announcements,
+        account::handle_available,
+        account::announcement_seen,
         account::cloud_ai_info,
         account::coin_history,
         community::daily_question_draft,

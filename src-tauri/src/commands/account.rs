@@ -104,6 +104,22 @@ pub async fn coin_history(state: State<'_, AccountState>) -> AppResult<Vec<crate
     crate::grifo_cloud::history(&state).await
 }
 
+/// O @ da comunidade está livre? (funciona sem conta: o cadastro confere antes de criar)
+#[tauri::command]
+#[specta::specta]
+pub async fn handle_available(state: State<'_, AccountState>, handle: String) -> AppResult<bool> {
+    let token = state.access().await.ok().map(|a| a.token);
+    account::handle_available(token.as_deref(), &handle).await
+}
+
+/// Conta que este aparelho (ou esta conta) viu o aviso. Erro de rede não importa.
+#[tauri::command]
+#[specta::specta]
+pub async fn announcement_seen(state: State<'_, AccountState>, id: String, device: String) -> AppResult<()> {
+    let token = state.access().await.ok().map(|a| a.token);
+    account::announcement_seen(token.as_deref(), &id, &device).await
+}
+
 /// Avisos do dev para todo mundo (com ou sem conta).
 #[tauri::command]
 #[specta::specta]

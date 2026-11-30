@@ -14,6 +14,17 @@ const LABEL: Record<string, [string, typeof Megaphone, string]> = {
   warning: ["Importante", TriangleAlert, "text-destructive bg-destructive/15"],
 };
 
+/** Id aleatório deste aparelho, só para contar quem viu um aviso sem ter conta. */
+function deviceId(): string {
+  const key = "grifo-device";
+  let id = localStorage.getItem(key);
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem(key, id);
+  }
+  return id;
+}
+
 /** Confere avisos novos de tempos em tempos (o app fica aberto o dia todo na bandeja). */
 const POLL_MS = 15 * 60 * 1000;
 
@@ -61,6 +72,12 @@ export function AnnouncementPopup() {
   }, [tick]);
 
   const current = queue[0];
+  // conta que recebeu (uma vez por conta ou aparelho; o servidor ignora repetidos)
+  const currentId = current?.id;
+  useEffect(() => {
+    if (currentId) commands.announcementSeen(currentId, deviceId()).catch((e) => warn("contar aviso visto", e));
+  }, [currentId]);
+
   function close() {
     if (!current) return;
     void seen()

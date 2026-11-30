@@ -146,6 +146,33 @@ pub async fn announcements() -> AppResult<Vec<Announcement>> {
     Ok(serde_json::from_str(&text)?)
 }
 
+/// RPC do servidor com a chave publicável; com `token`, vai como a pessoa logada.
+async fn public_rpc(token: Option<&str>, name: &str, body: Value) -> AppResult<String> {
+    configured()?;
+    let mut req = sys::http().post(format!("{URL}/rest/v1/rpc/{name}")).timeout(TIMEOUT).header("apikey", KEY).json(&body);
+    if let Some(t) = token {
+        req = req.bearer_auth(t);
+    }
+    let res = req.send().await.map_err(|e| AppError::Invalid(format!("Sem conexão com a nuvem: {e}")))?;
+    let status = res.status();
+    let text = res.text().await?;
+    if !status.is_success() {
+        return Err(AppError::Invalid(format!("Nuvem ({status}): {}", crate::domain::text::head(&text, 200))));
+    }
+    Ok(text)
+}
+
+/// O @ da comunidade está livre? (no cadastro, antes de existir conta)
+pub async fn handle_available(token: Option<&str>, handle: &str) -> AppResult<bool> {
+    let text = public_rpc(token, "handle_available", json!({ "p_handle": handle })).await?;
+    Ok(serde_json::from_str::<Option<bool>>(&text)?.unwrap_or(false))
+}
+
+/// Conta que a pessoa viu o aviso (uma vez por conta, ou por aparelho sem conta).
+pub async fn announcement_seen(token: Option<&str>, id: &str, device: &str) -> AppResult<()> {
+    public_rpc(token, "announcement_seen", json!({ "p_id": id, "p_device": device })).await.map(|_| ())
+}
+
 fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
 }
@@ -176,7 +203,8 @@ fn normalize_email(email: &str) -> AppResult<String> {
     if ok { Ok(e) } else { Err(AppError::Invalid("Esse e-mail não parece certo.".into())) }
 }
 
-/// Senha nova: 8 a 72 caracteres (72 é o limite do bcrypt do Supabase), com letra e número.
+/// Senha nova: 8 a 72 caracteres (72 é o limite do bcrypt do Supabase), com maiúscula, minúscula e
+/// número (as mesmas regras da tela de cadastro, `src/lib/signup.ts`).
 fn check_new_password(p: &str) -> AppResult<()> {
     let n = p.chars().count();
     if n < 8 {
@@ -185,8 +213,8 @@ fn check_new_password(p: &str) -> AppResult<()> {
     if p.len() > 72 {
         return Err(AppError::Invalid("A senha pode ter no máximo 72 caracteres.".into()));
     }
-    if !p.chars().any(char::is_alphabetic) || !p.chars().any(|c| c.is_ascii_digit()) {
-        return Err(AppError::Invalid("Use letras e números na senha.".into()));
+    if !p.chars().any(char::is_uppercase) || !p.chars().any(char::is_lowercase) || !p.chars().any(|c| c.is_ascii_digit()) {
+        return Err(AppError::Invalid("Use letra maiúscula, minúscula e número na senha.".into()));
     }
     Ok(())
 }
@@ -650,8 +678,8 @@ mod tests {
 
     #[test]
     fn new_password_rules() {
-        assert!(check_new_password("abc12345").is_ok());
-        for bad in ["abc1234", "abcdefgh", "12345678", &"a1".repeat(40)] {
+        assert!(check_new_password("Abc12345").is_ok());
+        for bad in ["Abc1234", "abcdefgh", "12345678", "abc12345", "ABC12345", &"Aa1".repeat(30)] {
             assert!(check_new_password(bad).is_err(), "{bad}");
         }
         assert!(auth_error(422, r#"{"error_code":"user_already_exists"}"#).to_string().contains("Já existe"));
