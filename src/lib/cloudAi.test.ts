@@ -10,7 +10,7 @@ describe("aviso da nuvem", () => {
 
   it("sem plano e sem login levam à Conta; o resto só avisa", () => {
     expect(cloudNotice("sem_plano", "economico", "x").action?.kind).toBe("conta");
-    expect(cloudNotice("nao_autenticado", "economico", "x").action?.label).toBe("Entrar");
+    expect(cloudNotice("nao_autenticado", "economico", "x").action).toEqual({ kind: "entrar", label: "Entrar" });
     expect(cloudNotice("termos_pendentes", "economico", "x").action?.kind).toBe("termos");
     expect(cloudNotice("teto_diario", "economico", "Volta amanhã").action).toBeNull();
     expect(cloudNotice("ia_desligada", "caprichado", "Desligada").text).toBe("Desligada");

@@ -5,6 +5,7 @@ import { AnnouncementPopup } from "./Announcement";
 import { CloudNoticeHost } from "./CloudNotice";
 import { TermsGate } from "./TermsGate";
 import { LegalHost } from "./LegalHost";
+import { SignInHost } from "./SignInHost";
 import { CropHost } from "@/components/ImageCropper";
 import { ExternalLinkHost } from "@/components/ExternalLink";
 import Scenery from "@/components/Scenery";
@@ -169,6 +170,7 @@ export default function App() {
       <CloudNoticeHost />
       <TermsGate />
       <LegalHost />
+      <SignInHost />
       <CropHost />
       <ExternalLinkHost />
       {tour && (

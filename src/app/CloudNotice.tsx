@@ -7,6 +7,7 @@ import { useTauriEvent } from "@/lib/hooks";
 import { setPref } from "@/lib/prefs";
 import { warn } from "@/lib/utils";
 import { requestSettingsTab } from "@/features/settings/tabRequest";
+import { requireSignIn } from "@/lib/signin";
 
 /**
  * Quando a nuvem do Grifo recusa um pedido (moedas, plano, login, limite), o Grifinho avisa com um
@@ -24,6 +25,10 @@ export function CloudNoticeHost() {
     toast(notice.text, "error", {
       label: action.label,
       onClick: () => {
+        if (action.kind === "entrar") {
+          void requireSignIn("Entre na sua conta para usar a IA na nuvem do Grifo.");
+          return;
+        }
         if (action.kind === "termos") {
           emit("terms");
           return;

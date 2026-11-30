@@ -18,6 +18,7 @@ import { getFlag, saveFlag } from "@/lib/prefs";
 import { useAccount } from "@/lib/access";
 import { AdminPanel, useIsAdmin } from "./AdminPanel";
 import { acceptCurrentTerms } from "@/lib/terms";
+import { requireSignIn } from "@/lib/signin";
 import { openLegal } from "@/lib/legal";
 import { inviteMessage, looksLikeInvite, normalizeInvite, redeemInvite } from "@/lib/invite";
 import { Segmented } from "@/components/Segmented";
@@ -69,12 +70,34 @@ export function Account() {
   if (!status) return null;
   if (!status.signed_in) {
     return (
-      <SignIn
-        onDone={(s) => {
-          accountChanged();
-          void load().then(() => toast(`Bem-vindo, ${s.email ?? ""}!`, "success"));
-        }}
-      />
+      <section className="space-y-6 rounded-2xl border border-border bg-card p-7 shadow-soft">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <motion.div {...breathe}>
+            <Mascot look="crown" scale={5} />
+          </motion.div>
+          <div className="max-w-md space-y-1">
+            <h2 className="retro text-xs text-primary">Grifo Quest Cloud</h2>
+            <p className="text-sm text-muted-foreground">
+              Entre ou crie sua conta para usar a IA na nuvem, o backup e a comunidade. É opcional: sem conta, o app funciona igual no seu PC.
+            </p>
+            <p className="text-xs text-muted-foreground">Conta nova ganha 7 dias grátis, sem cartão.</p>
+          </div>
+          <Button
+            size="lg"
+            onClick={() => {
+              void requireSignIn("Entre ou crie sua conta: o código chega no seu e-mail.").then((ok) => {
+                if (ok) {
+                  accountChanged();
+                  void load().then(() => toast("Bem-vindo ao Grifo Quest Cloud!", "success"));
+                }
+              });
+            }}
+          >
+            <LogIn /> Entrar ou criar conta
+          </Button>
+        </div>
+        <Perks />
+      </section>
     );
   }
 
@@ -381,7 +404,7 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
       {bare ? (
         <p className="rounded-xl bg-secondary/60 px-4 py-3 text-sm">
           Crie sua conta com o e-mail (7 dias grátis da IA na nuvem e do backup, sem cartão; com convite do beta, 14 dias). Sem conta, o app funciona
-          completo no seu PC: é só pular.
+          completo no seu PC.
         </p>
       ) : (
         <div className="flex flex-col items-center gap-3 text-center">

@@ -60,4 +60,4 @@ essa assinatura.
 ## Privacidade
 
 O que o app envia e para quem está no [README](README.md#privacidade) e na política completa em
-[grifoquest.com.br/privacidade](https://grifoquest.com.br/privacidade).
+[docs/legal/privacidade.md](docs/legal/privacidade.md).
