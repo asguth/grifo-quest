@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from "vitest";
-import { adminAlerts, downloadsByRelease, pct } from "./adminMetrics";
+import { adminAlerts, dayLabel, deltaLabel, downloadsByRelease, heat, pct, weekCompare, type Day } from "./adminMetrics";
 
 describe("alertas do painel", () => {
   it("margem do P90 acima de 25% e reserva presa viram alerta", () => {
@@ -34,5 +34,26 @@ describe("downloads por release", () => {
       },
     ]);
     expect(r).toEqual([{ tag: "v0.6.1", prerelease: false, published_at: "2026-11-26T00:00:00Z", downloads: 40 }]);
+  });
+});
+
+
+describe("séries da tela Admin", () => {
+  const day = (i: number, cadastros: number): Day => ({ dia: `2026-11-${String(i).padStart(2, "0")}`, cadastros, testes: 0, pedidos: 0, falhas: 0, moedas: 0, custo_usd: 0 });
+  const dias = Array.from({ length: 14 }, (_, i) => day(i + 1, i < 7 ? 1 : 2));
+
+  it("compara a última semana com a anterior", () => {
+    expect(weekCompare(dias, "cadastros")).toEqual({ last7: 14, prev7: 7, delta: 1 });
+    expect(deltaLabel(1, true)).toBe("+100%");
+    expect(deltaLabel(-0.3, true)).toBe("−30%");
+    expect(deltaLabel(null, true)).toBe("novo");
+    expect(deltaLabel(null, false)).toBe("—");
+  });
+
+  it("calor da retenção e rótulo do dia", () => {
+    expect(heat(null)).toBe(0);
+    expect(heat(0)).toBe(0.12);
+    expect(heat(100)).toBe(0.9);
+    expect(dayLabel("2026-11-30")).toBe("30/11");
   });
 });

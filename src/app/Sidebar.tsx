@@ -63,7 +63,7 @@ export function Sidebar({ slot, go, account }: { slot: SlotId; go: Navigate; acc
 
       <AccountChip account={account} collapsed={collapsed} go={go} />
 
-      {visibleSlots(account.community).map((s) => {
+      {visibleSlots(account.community, account.admin).map((s) => {
         const active = slot === s.id;
         const badge = badgeBySlot[s.id] ?? 0;
         const Icon = s.icon;

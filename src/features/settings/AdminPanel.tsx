@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bug, Eye, EyeOff, Lightbulb, Loader2, Megaphone, Send, Terminal, Trash2 } from "lucide-react";
+import { Bug, Eye, EyeOff, Lightbulb, Loader2, Megaphone, Send, Trash2 } from "lucide-react";
 import { NativeSelect } from "@/components/fields";
 import { Segmented } from "@/components/Segmented";
 import { toast, toastError } from "@/components/toast";
@@ -10,7 +10,6 @@ import { emit } from "@/lib/bus";
 import { rest } from "@/lib/cloud";
 import { ago } from "@/lib/format";
 import { cn, warn } from "@/lib/utils";
-import { AdminDownloads, AdminNumbers } from "./AdminNumbers";
 import { FEEDBACK_STATUS, type Feedback } from "./Help";
 
 type Kind = "info" | "update" | "warning";
@@ -34,37 +33,7 @@ export function useIsAdmin(signedIn: boolean): boolean {
   return admin;
 }
 
-/** Configurações → Conta, só para dev: números do negócio, avisos para todo mundo, caixa de entrada
- *  da Ajuda e downloads por release. */
-export function AdminPanel() {
-  const [tab, setTab] = useState<"numeros" | "avisos" | "downloads">("numeros");
-  return (
-    <section className="space-y-5 rounded-2xl border border-primary/40 bg-card p-6 shadow-soft">
-      <div className="flex items-center gap-3">
-        <span className="grid size-10 place-items-center rounded-xl bg-primary/15 text-primary">
-          <Terminal className="size-5" />
-        </span>
-        <div>
-          <h2 className="font-semibold">Painel do dev</h2>
-          <p className="text-sm text-muted-foreground">Só a sua conta vê isto.</p>
-        </div>
-      </div>
-      <Segmented label="Painel do dev" value={tab} onChange={setTab} options={[["numeros", "Números"], ["avisos", "Avisos e Ajuda"], ["downloads", "Downloads"]]} />
-      <div className="@container">
-        {tab === "numeros" && <AdminNumbers />}
-        {tab === "avisos" && (
-          <div className="space-y-5">
-            <Announcements />
-            <Inbox />
-          </div>
-        )}
-        {tab === "downloads" && <AdminDownloads />}
-      </div>
-    </section>
-  );
-}
-
-function Announcements() {
+export function Announcements() {
   const [rows, setRows] = useState<Row[]>([]);
   const [kind, setKind] = useState<Kind>("info");
   const [title, setTitle] = useState("");
@@ -137,7 +106,7 @@ function Announcements() {
 
 type Incoming = Feedback & { author_id: string };
 
-function Inbox() {
+export function Inbox() {
   const [rows, setRows] = useState<Incoming[]>([]);
   const [filter, setFilter] = useState<"open" | "all">("open");
   const [reply, setReply] = useState<Record<string, string>>({});

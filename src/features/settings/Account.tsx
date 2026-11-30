@@ -16,7 +16,6 @@ import { forgetCloudAccess } from "@/lib/cloud";
 import { ago, formatDate } from "@/lib/format";
 import { getFlag, saveFlag } from "@/lib/prefs";
 import { useAccount } from "@/lib/access";
-import { AdminPanel, useIsAdmin } from "./AdminPanel";
 import { acceptCurrentTerms } from "@/lib/terms";
 import { requireSignIn } from "@/lib/signin";
 import { openLegal } from "@/lib/legal";
@@ -48,7 +47,6 @@ export function Account() {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [planError, setPlanError] = useState("");
   const account = useAccount();
-  const admin = useIsAdmin(!!status?.signed_in);
 
   const load = async () => {
     const s = await commands.accountStatus();
@@ -151,7 +149,6 @@ export function Account() {
 
       <CloudData active={!!plan?.active} checking={!plan && !planError} />
 
-      {admin && <AdminPanel />}
 
     </div>
   );

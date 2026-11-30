@@ -19,6 +19,8 @@ export type Account = {
   community: boolean;
   /** Teste grátis ou plano valendo: libera a IA na nuvem e o backup. */
   cloud: boolean;
+  /** Conta de admin (dev): mostra a tela Admin. */
+  admin: boolean;
   /** Ainda pode ativar o teste grátis (uma vez por conta). */
   trialAvailable: boolean;
   /** Moedas que o período dá (barra de uso). */
@@ -43,6 +45,7 @@ export const NO_ACCOUNT: Account = {
   photo: null,
   community: false,
   cloud: false,
+  admin: false,
   trialAvailable: false,
   coinsPeriod: 0,
   periodStart: null,
@@ -75,6 +78,11 @@ async function loadAccount(): Promise<Account> {
     };
   } catch (e) {
     warn("conferir a assinatura", e);
+  }
+  try {
+    withPlan.admin = (await rest<boolean>("rpc/is_admin", { method: "POST", body: {} })) === true;
+  } catch (e) {
+    warn("conferir admin", e);
   }
   if (!s.user_id) return withPlan;
   try {

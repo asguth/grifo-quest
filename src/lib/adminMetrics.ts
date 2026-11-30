@@ -80,3 +80,37 @@ export async function fetchDownloads(): Promise<ReleaseDownloads[]> {
   if (!res.ok) throw new Error(`GitHub respondeu ${res.status}`);
   return downloadsByRelease((await res.json()) as Release[]);
 }
+
+// ---- séries diárias (`rpc/admin_series`) para os gráficos da tela Admin ----
+
+export type Day = { dia: string; cadastros: number; testes: number; pedidos: number; falhas: number; moedas: number; custo_usd: number };
+export type Series = { dias: Day[] };
+
+type Numeric = Exclude<keyof Day, "dia">;
+
+/** Últimos 7 dias contra os 7 anteriores (para o número do topo e a setinha). `delta` em fração. */
+export function weekCompare(dias: Day[], key: Numeric): { last7: number; prev7: number; delta: number | null } {
+  const sum = (xs: Day[]) => xs.reduce((n, d) => n + Number(d[key] ?? 0), 0);
+  const last7 = sum(dias.slice(-7));
+  const prev7 = sum(dias.slice(-14, -7));
+  return { last7, prev7, delta: prev7 > 0 ? (last7 - prev7) / prev7 : null };
+}
+
+/** "+12%", "−30%" ou "novo" (sem base de comparação). */
+export function deltaLabel(delta: number | null, hasNow: boolean): string {
+  if (delta === null) return hasNow ? "novo" : "—";
+  const pct = Math.round(delta * 100);
+  return `${pct > 0 ? "+" : pct < 0 ? "−" : ""}${Math.abs(pct)}%`;
+}
+
+/** Opacidade da célula do mapa de calor (0–100%) numa cor só: mais retido = mais forte. */
+export function heat(pct: number | null): number {
+  if (pct === null) return 0;
+  return Math.round(12 + (Math.max(0, Math.min(100, pct)) / 100) * 78) / 100;
+}
+
+/** "30/11" de um ISO de data. */
+export function dayLabel(iso: string): string {
+  const [, m, d] = iso.slice(0, 10).split("-");
+  return `${d}/${m}`;
+}

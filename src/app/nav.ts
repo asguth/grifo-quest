@@ -1,4 +1,4 @@
-import { BookOpen, GraduationCap, Globe, House, Settings, Swords, Users, type LucideIcon } from "lucide-react";
+import { BookOpen, ChartNoAxesCombined, GraduationCap, Globe, House, Settings, Swords, Users, type LucideIcon } from "lucide-react";
 import type { NavBadges } from "@/lib/bindings";
 
 /** Telas do menu lateral, na ordem dos atalhos 1–7, Configurações sempre por último (Comunidade só aparece para assinante do Cloud). O id é o mesmo que o backend manda em `NavigateTo`. */
@@ -9,6 +9,7 @@ export const SLOTS = [
   { id: "materias", label: "Matérias", icon: BookOpen },
   { id: "mundo", label: "Mundo", icon: Globe },
   { id: "comunidade", label: "Comunidade", icon: Users },
+  { id: "admin", label: "Admin", icon: ChartNoAxesCombined },
   { id: "config", label: "Configurações", icon: Settings },
 ] as const satisfies readonly { id: string; label: string; icon: LucideIcon }[];
 
@@ -25,7 +26,8 @@ export function badgeOf(b: NavBadges): Partial<Record<SlotId, number>> {
   return { mundo: b.unread_news, sala: b.reviews_due, foco: b.study_due };
 }
 
-/** Telas visíveis: Comunidade só com acesso (build Cloud + assinatura ativa). */
-export function visibleSlots(community: boolean) {
-  return SLOTS.filter((s) => s.id !== "comunidade" || community);
+/** Telas visíveis: Comunidade só com conta (build Cloud); Admin só para a conta de admin (o
+ *  servidor recusa os outros de qualquer jeito). */
+export function visibleSlots(community: boolean, admin = false) {
+  return SLOTS.filter((s) => (s.id !== "comunidade" || community) && (s.id !== "admin" || admin));
 }

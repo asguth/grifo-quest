@@ -32,6 +32,7 @@ const SubjectsScreen = lazy(() => import("@/features/subjects/SubjectsScreen"));
 const WorldScreen = lazy(() => import("@/features/world/WorldScreen"));
 const SettingsScreen = lazy(() => import("@/features/settings/SettingsScreen"));
 const CommunityScreen = lazy(() => import("@/features/community/CommunityScreen"));
+const AdminScreen = lazy(() => import("@/features/admin/AdminScreen"));
 const Onboarding = lazy(() => import("@/features/onboarding/Onboarding"));
 
 /** Erro numa tela não derruba o app: mostra o aviso e deixa tentar de novo. */
@@ -141,7 +142,7 @@ export default function App() {
   });
 
   useKey((e) => {
-    const target = visibleSlots(community)[Number(e.key) - 1];
+    const target = visibleSlots(community, account.admin)[Number(e.key) - 1];
     if (target && !digitsClaimed()) setSlot(target.id);
   });
 
@@ -199,6 +200,7 @@ export default function App() {
                     {slot === "mundo" && <WorldScreen />}
                     {slot === "config" && <SettingsScreen />}
                     {slot === "comunidade" && community && <CommunityScreen />}
+                    {slot === "admin" && account.admin && <AdminScreen />}
                   </ScreenBoundary>
                 </PageTransition>
               </AnimatePresence>
