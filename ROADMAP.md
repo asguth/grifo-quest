@@ -64,7 +64,6 @@ Um instalador só para todos: a nuvem vai dentro do app e é a conta com assinat
 | 🟢 | Tela Comunidade (perfil com recados/depoimentos/amigos, comunidades com fórum, busca, bloqueio, denúncia) | Feita |
 | 🔵 | Mural (posts, dúvidas com resposta aceita, sessões de estudo, penas, comentários), fotos, notificações, liga da semana, provas dos amigos, questão do dia | Feito no app; migração `…0300_feed.sql` a aplicar |
 | ⚪ | Pagamento (Pix + cartão) com webhook gravando `subscriptions` | Gateway a escolher |
-| ⚪ | Login com Google (PKCE + retorno em 127.0.0.1) | Depois do código por e-mail |
 | ⚪ | SMTP próprio no domínio (Resend/Brevo) para o código por e-mail | Domínio comprado, falta configurar |
 | ⚪ | Nível/XP do perfil são informados pelo app (dá para forjar) | Ranking com prêmio exige cálculo no servidor |
 
@@ -74,6 +73,7 @@ Um instalador só para todos: a nuvem vai dentro do app e é a conta com assinat
 
 ### 0.7.0 (em andamento, branch `feat/monetizacao`; beta fechado `0.7.0-beta.1`)
 - **Pagamento (Mercado Pago)**: Config → Conta mostra os planos com preço e vagas do servidor; mensal = assinatura recorrente no cartão, anual e fundador = pagamento único (Pix ou cartão) com aviso de renovação 15 dias antes; vaga de fundador reservada 30 min com trava (a última não vende duas vezes); webhook confere a assinatura HMAC e consulta a API (não confia no aviso), idempotente; estorno zera as moedas não usadas; cancelar pelo app (motivo opcional) mantém o acesso até o fim; garantia de 7 dias. Pagamento atrás de um adaptador (`_shared/billing.ts`): trocar de conta ou de provedor não muda o app.
+- **Login em popup** de qualquer tela (`requireSignIn`) e **Continuar com Google** (PKCE, o navegador da pessoa volta para um servidor local temporário em 127.0.0.1; sem segredo no app). Termos e privacidade abrem dentro do app (sem site).
 - **Beta fechado**: conta nova pelo **código no e-mail** (o modo padrão do login; senha continua para contas do painel) com convite opcional `GRIFO-XXXX-XXXX` → 14 dias e 3.000 moedas (`rpc/redeem_invite`, uma vez por código e por conta); 30 convites gerados no servidor (lista fora do git).
 - **Licença**: código passa para a GNU AGPL-3.0 (`AGPL-3.0-only`); marcas em `TRADEMARKS.md`; DCO + rascunho de CLA em `CONTRIBUTING.md` (PRs externos fechados até a revisão).
 - **Release no CI**: tag `vX.Y.Z` → GitHub Actions compila, assina na SignPath (quando aprovada), refaz o `.sig` do updater e publica; `-beta.N` sai como prerelease fora do canal estável. `release.mjs` só cria a tag (`--local` para emergência). Política em `CODE_SIGNING.md`.

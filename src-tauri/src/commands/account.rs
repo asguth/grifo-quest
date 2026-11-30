@@ -31,6 +31,13 @@ pub async fn account_sign_in_password(state: State<'_, AccountState>, email: Str
     state.sign_in_password(&email, &password).await
 }
 
+/// Entrar (ou criar a conta) com o Google: abre o navegador e espera a volta em 127.0.0.1.
+#[tauri::command]
+#[specta::specta]
+pub async fn account_sign_in_google(app: tauri::AppHandle, state: State<'_, AccountState>) -> AppResult<AccountStatus> {
+    state.sign_in_google(&app).await
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn account_access(state: State<'_, AccountState>) -> AppResult<CloudAccess> {

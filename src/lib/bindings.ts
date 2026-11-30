@@ -10,6 +10,8 @@ export const commands = {
 	accountSendCode: (email: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("account_send_code", { email }, options),
 	accountVerifyCode: (email: string, code: string, options?: InvokeOptions) => __TAURI_INVOKE<AccountStatus_Serialize>("account_verify_code", { email, code }, options),
 	accountSignInPassword: (email: string, password: string, options?: InvokeOptions) => __TAURI_INVOKE<AccountStatus_Serialize>("account_sign_in_password", { email, password }, options),
+	/**  Entrar (ou criar a conta) com o Google: abre o navegador e espera a volta em 127.0.0.1. */
+	accountSignInGoogle: (options?: InvokeOptions) => __TAURI_INVOKE<AccountStatus_Serialize>("account_sign_in_google", undefined, options),
 	accountAccess: (options?: InvokeOptions) => __TAURI_INVOKE<CloudAccess>("account_access", undefined, options),
 	accountSignOut: (options?: InvokeOptions) => __TAURI_INVOKE<null>("account_sign_out", undefined, options),
 	accountPlan: (options?: InvokeOptions) => __TAURI_INVOKE<Plan_Serialize>("account_plan", undefined, options),

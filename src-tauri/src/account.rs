@@ -405,6 +405,141 @@ impl AccountState {
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Entrar com o Google (OAuth com PKCE). O app abre o navegador da pessoa; o Google volta para o
+// Supabase, que redireciona para um servidorzinho local temporário em 127.0.0.1 (porta livre) com um
+// código de uso único; o app troca esse código + o verificador PKCE pela sessão. Nenhum segredo no app.
+// ---------------------------------------------------------------------------------------------
+
+/// Quanto tempo esperar a pessoa terminar no navegador.
+const GOOGLE_WAIT: Duration = Duration::from_secs(180);
+
+/// Desafio PKCE (S256): base64url sem preenchimento do SHA-256 do verificador.
+fn pkce_challenge(verifier: &str) -> String {
+    use base64::Engine;
+    use sha2::Digest;
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(sha2::Sha256::digest(verifier.as_bytes()))
+}
+
+/// Verificador PKCE: 64 caracteres aleatórios (hex de dois UUID v4).
+fn pkce_verifier() -> String {
+    format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple())
+}
+
+fn authorize_url(base: &str, redirect: &str, challenge: &str) -> String {
+    let enc = |s: &str| s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
+    format!("{base}/auth/v1/authorize?provider=google&redirect_to={}&code_challenge={challenge}&code_challenge_method=s256", enc(redirect))
+}
+
+/// `%XX` e `+` de um valor da query string.
+fn url_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'%' if i + 3 <= bytes.len() => match std::str::from_utf8(&bytes[i + 1..i + 3]).ok().and_then(|h| u8::from_str_radix(h, 16).ok()) {
+                Some(b) => {
+                    out.push(b);
+                    i += 3;
+                }
+                None => {
+                    out.push(b'%');
+                    i += 1;
+                }
+            },
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            b => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Lê a primeira linha do pedido HTTP da volta (`GET /callback?code=…`): o código, ou o erro do provedor.
+fn parse_callback(request_line: &str) -> Result<String, String> {
+    let path = request_line.split_whitespace().nth(1).unwrap_or_default();
+    let query = path.split_once('?').map(|(_, q)| q).unwrap_or_default();
+    let mut code = None;
+    let mut error = None;
+    for pair in query.split('&') {
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        match k {
+            "code" if !v.is_empty() => code = Some(url_decode(v)),
+            "error_description" => error = Some(url_decode(v)),
+            "error" if error.is_none() => error = Some(url_decode(v)),
+            _ => {}
+        }
+    }
+    match (code, error) {
+        (Some(c), _) => Ok(c),
+        (None, Some(e)) => Err(e),
+        (None, None) => Err("O Google não devolveu o código de entrada.".into()),
+    }
+}
+
+/// Página que a pessoa vê no navegador depois de entrar.
+fn callback_page(ok: bool) -> String {
+    let (title, text) = if ok {
+        ("Pronto!", "Você entrou no Grifo Quest. Pode fechar esta aba e voltar ao app.")
+    } else {
+        ("Não deu certo", "O login com o Google foi cancelado ou falhou. Volte ao app e tente de novo.")
+    };
+    let body = format!(
+        "<!doctype html><html lang=\"pt-BR\"><meta charset=\"utf-8\"><title>Grifo Quest</title><body style=\"font-family:Segoe UI,sans-serif;background:#F4F1EA;color:#1F2933;display:grid;place-items:center;height:100vh;margin:0\"><div style=\"text-align:center\"><h1 style=\"color:#243B53\">{title}</h1><p>{text}</p></div></body></html>"
+    );
+    format!("HTTP/1.1 200 OK\r\ncontent-type: text/html; charset=utf-8\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len())
+}
+
+/// Espera a volta do navegador no servidor local e devolve o código (ou o erro).
+async fn wait_callback(listener: tokio::net::TcpListener) -> AppResult<String> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let fut = async {
+        loop {
+            let (mut sock, _) = listener.accept().await?;
+            let mut buf = vec![0u8; 8192];
+            let n = sock.read(&mut buf).await.unwrap_or(0);
+            let text = String::from_utf8_lossy(&buf[..n]).to_string();
+            let line = text.lines().next().unwrap_or_default().to_string();
+            // o navegador também pede /favicon.ico: só a volta interessa
+            if !line.contains("/callback") {
+                let _ = sock.write_all(b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n").await;
+                continue;
+            }
+            let result = parse_callback(&line);
+            let _ = sock.write_all(callback_page(result.is_ok()).as_bytes()).await;
+            return Ok::<_, std::io::Error>(result);
+        }
+    };
+    match tokio::time::timeout(GOOGLE_WAIT, fut).await {
+        Err(_) => Err(AppError::Invalid("O login com o Google demorou demais. Tente de novo.".into())),
+        Ok(Err(e)) => Err(AppError::Invalid(format!("Não consegui receber a volta do navegador: {e}"))),
+        Ok(Ok(Err(e))) => Err(AppError::Invalid(format!("Login com o Google: {e}"))),
+        Ok(Ok(Ok(code))) => Ok(code),
+    }
+}
+
+impl AccountState {
+    /// Entra (ou cria a conta) com o Google pelo navegador da pessoa.
+    pub async fn sign_in_google(&self, app: &tauri::AppHandle) -> AppResult<AccountStatus> {
+        use tauri_plugin_opener::OpenerExt;
+        configured()?;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+        let port = listener.local_addr()?.port();
+        let verifier = pkce_verifier();
+        let url = authorize_url(URL, &format!("http://127.0.0.1:{port}/callback"), &pkce_challenge(&verifier));
+        app.opener().open_url(url, None::<&str>).map_err(|e| AppError::Invalid(format!("Não consegui abrir o navegador: {e}")))?;
+        let code = wait_callback(listener).await?;
+        let v = auth_post("token?grant_type=pkce", json!({ "auth_code": code, "code_verifier": verifier }), None).await?;
+        self.start(session_of(&v)?).await
+    }
+}
+
 /// "Visto por último" ao abrir o app logado e a cada 6 h (quem deixa o app aberto na bandeja por dias).
 pub fn spawn_presence(app: tauri::AppHandle) {
     use tauri::Manager;
@@ -426,6 +561,33 @@ pub fn spawn_presence(app: tauri::AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pkce_matches_rfc_7636() {
+        // conferido à parte: base64url(sha256(verificador)) em Python (hashlib)
+        assert_eq!(pkce_challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"), "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+        let v = pkce_verifier();
+        assert_eq!(v.len(), 64);
+        assert_ne!(v, pkce_verifier());
+    }
+
+    #[test]
+    fn google_authorize_url() {
+        let u = authorize_url("https://x.supabase.co", "http://127.0.0.1:5123/callback", "abc");
+        assert_eq!(u, "https://x.supabase.co/auth/v1/authorize?provider=google&redirect_to=http%3A%2F%2F127.0.0.1%3A5123%2Fcallback&code_challenge=abc&code_challenge_method=s256");
+    }
+
+    #[test]
+    fn callback_code_or_error() {
+        assert_eq!(parse_callback("GET /callback?code=a1b2-c3 HTTP/1.1"), Ok("a1b2-c3".into()));
+        assert_eq!(
+            parse_callback("GET /callback?error=access_denied&error_description=O+usu%C3%A1rio+cancelou HTTP/1.1"),
+            Err("O usuário cancelou".into())
+        );
+        assert!(parse_callback("GET /callback HTTP/1.1").is_err());
+        assert_eq!(url_decode("100%"), "100%");
+        assert_eq!(url_decode(""), "");
+    }
 
     #[test]
     fn plan_from_old_and_new_server() {
