@@ -140,7 +140,7 @@ pergunte *"como foi minha semana de estudos?"* ou *"quais tópicos eu devo revis
     tira-dúvidas, sala de aula): processado pelo **Google Gemini**, como suboperador, só quando
     você usa essa opção.
 - A voz é transcrita no seu PC (whisper.cpp na CPU); o áudio não sai da máquina.
-- Política completa: termos e privacidade em [grifoquest.com.br](https://grifoquest.com.br/privacidade).
+- Política completa: [privacidade](docs/legal/privacidade.md) e [termos de uso](docs/legal/termos.md) (também dentro do app). Durante o beta, a IA na nuvem usa o nível gratuito do Google Gemini, em que o Google pode usar o texto enviado para melhorar os produtos dele: não escreva dados pessoais nas dúvidas.
 
 ## Limitações e responsabilidade
 

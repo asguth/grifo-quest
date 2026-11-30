@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { commands, type CloudAiInfo_Serialize as CloudAiInfo, type CloudLevel } from "@/lib/bindings";
 import { formatCoins, LEVELS, parseLevel } from "@/lib/cloudAi";
 import type { Account } from "@/lib/access";
+import { openLegal } from "@/lib/legal";
 import { getPref, setPref } from "@/lib/prefs";
 import { warn } from "@/lib/utils";
 import { requestSettingsTab } from "./tabRequest";
@@ -41,6 +42,13 @@ export function CloudAiCard({ account }: { account: Account }) {
         cada tarefa", ou deixe no Automático: ela entra quando o resto não está disponível.
       </p>
       {info && !info.on && <p className="text-sm text-destructive">A IA na nuvem está desligada no momento. Tente mais tarde.</p>}
+      <p className="rounded-md bg-secondary/60 p-3 text-xs text-muted-foreground">
+        Beta: a nuvem usa o nível gratuito do Google Gemini, em que o Google pode usar o texto enviado para melhorar os produtos dele. Não escreva
+        dados pessoais nas dúvidas nem na sala de aula.{" "}
+        <button type="button" className="text-primary hover:underline" onClick={() => openLegal("privacidade")}>
+          Política de privacidade
+        </button>
+      </p>
       {!account.community && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-secondary/60 p-3 text-sm">
           <span>Toda conta nova ganha 7 dias grátis com 1.500 moedas. Depois, é parte da assinatura.</span>

@@ -27,6 +27,8 @@ type AppEvents = {
   coins: number;
   /** Mostrar de novo o pedido de aceite dos termos (a IA recusou por falta dele). */
   terms: undefined;
+  /** Abrir os termos ou a privacidade no painel (`LegalHost`). */
+  legal: "termos" | "privacidade";
 };
 
 type Name = keyof AppEvents;

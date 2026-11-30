@@ -4,9 +4,6 @@
 
 import { rest } from "@/lib/cloud";
 
-export const TERMS_URL = "https://grifoquest.com.br/termos";
-export const PRIVACY_URL = "https://grifoquest.com.br/privacidade";
-
 export type TermsStatus = { current: string; accepted: string | null; ok: boolean };
 
 export const termsStatus = () => rest<TermsStatus>("rpc/terms_status", { method: "POST", body: {} });

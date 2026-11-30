@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ExternalLink as LinkIcon, X } from "lucide-react";
-import { openLink } from "@/components/ExternalLink";
+import { FileText, X } from "lucide-react";
 import { Mascot } from "@/components/Mascot";
 import { toast, toastError } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { useAccount } from "@/lib/access";
 import { useAppEvent } from "@/lib/bus";
 import { spring } from "@/lib/motion";
-import { acceptCurrentTerms, PRIVACY_URL, TERMS_URL, termsPrompt, termsStatus, type TermsStatus } from "@/lib/terms";
+import { openLegal } from "@/lib/legal";
+import { acceptCurrentTerms, termsPrompt, termsStatus, type TermsStatus } from "@/lib/terms";
 import { warn } from "@/lib/utils";
 
 /**
@@ -60,7 +60,7 @@ export function TermsGate() {
   }
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-4 z-[95] flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 top-4 z-30 flex justify-center px-4">
       <AnimatePresence>
         {prompt && (
           <motion.div
@@ -79,11 +79,11 @@ export function TermsGate() {
               </p>
               <p className="text-sm text-muted-foreground">{prompt.body}</p>
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                <button className="inline-flex items-center gap-1 text-primary hover:underline" onClick={() => void openLink(TERMS_URL)}>
-                  Termos de uso <LinkIcon className="size-3.5" />
+                <button className="inline-flex items-center gap-1 text-primary hover:underline" onClick={() => openLegal("termos")}>
+                  Termos de uso <FileText className="size-3.5" />
                 </button>
-                <button className="inline-flex items-center gap-1 text-primary hover:underline" onClick={() => void openLink(PRIVACY_URL)}>
-                  Política de privacidade <LinkIcon className="size-3.5" />
+                <button className="inline-flex items-center gap-1 text-primary hover:underline" onClick={() => openLegal("privacidade")}>
+                  Política de privacidade <FileText className="size-3.5" />
                 </button>
               </div>
               <div className="flex flex-wrap gap-2 pt-1">

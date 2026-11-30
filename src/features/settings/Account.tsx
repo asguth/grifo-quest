@@ -17,8 +17,8 @@ import { ago, formatDate } from "@/lib/format";
 import { getFlag, saveFlag } from "@/lib/prefs";
 import { useAccount } from "@/lib/access";
 import { AdminPanel, useIsAdmin } from "./AdminPanel";
-import { openLink } from "@/components/ExternalLink";
-import { acceptCurrentTerms, PRIVACY_URL, TERMS_URL } from "@/lib/terms";
+import { acceptCurrentTerms } from "@/lib/terms";
+import { openLegal } from "@/lib/legal";
 import { inviteMessage, looksLikeInvite, normalizeInvite, redeemInvite } from "@/lib/invite";
 import { Segmented } from "@/components/Segmented";
 import { backupDate, CloudRestoreList } from "./CloudRestore";
@@ -364,11 +364,11 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
       <input type="checkbox" className="mt-1 size-4 accent-[var(--primary)]" checked={agreed} disabled={busy} onChange={(e) => setAgreed(e.target.checked)} />
       <span>
         Li e aceito os{" "}
-        <button type="button" className="text-primary hover:underline" onClick={() => void openLink(TERMS_URL)}>
+        <button type="button" className="text-primary hover:underline" onClick={() => openLegal("termos")}>
           termos de uso
         </button>{" "}
         e a{" "}
-        <button type="button" className="text-primary hover:underline" onClick={() => void openLink(PRIVACY_URL)}>
+        <button type="button" className="text-primary hover:underline" onClick={() => openLegal("privacidade")}>
           política de privacidade
         </button>
         .
