@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { LevelUpOverlay } from "@/components/LevelUp";
 import { AnnouncementPopup } from "./Announcement";
@@ -6,6 +6,7 @@ import { CloudNoticeHost } from "./CloudNotice";
 import { TermsGate } from "./TermsGate";
 import { LegalHost } from "./LegalHost";
 import { SignInHost } from "./SignInHost";
+import { BetaWelcome } from "./BetaWelcome";
 import { CropHost } from "@/components/ImageCropper";
 import { ExternalLinkHost } from "@/components/ExternalLink";
 import Scenery from "@/components/Scenery";
@@ -67,7 +68,47 @@ ${e.stack ?? ""}` : undefined });
 }
 
 export default function App() {
-  const [slot, setSlot] = useState<SlotId>("diario");
+  const [slot, setSlotRaw] = useState<SlotId>("diario");
+  // telas visitadas: Backspace e o botão "voltar" do mouse voltam para a anterior
+  const trail = useRef<SlotId[]>([]);
+  const setSlot = useCallback((next: SlotId) => {
+    setSlotRaw((cur) => {
+      if (cur !== next) trail.current = [...trail.current.slice(-29), cur];
+      return next;
+    });
+  }, []);
+  const back = useCallback(() => {
+    const prev = trail.current.pop();
+    if (prev) setSlotRaw(prev);
+  }, []);
+  useEffect(() => {
+    const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || t.matches("input, textarea, select"));
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Backspace" || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented || typing(e.target)) return;
+      // com janela ou painel aberto o Backspace é dele, não da navegação
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      e.preventDefault();
+      back();
+    };
+    // botão lateral do mouse (XButton1 = 3); o mousedown também é barrado para o WebView não navegar sozinho
+    const stop = (e: MouseEvent) => {
+      if (e.button === 3) e.preventDefault();
+    };
+    const onUp = (e: MouseEvent) => {
+      if (e.button === 3) {
+        e.preventDefault();
+        back();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", stop);
+    window.addEventListener("mouseup", onUp);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", stop);
+      window.removeEventListener("mouseup", onUp);
+    };
+  }, [back]);
   const { motion: motionOn } = useTheme();
   const [onboarding, setOnboarding] = useState<boolean | null>(null);
   const [tour, setTour] = useState(false);
@@ -171,6 +212,7 @@ export default function App() {
       <CloudNoticeHost />
       <LegalHost />
       <SignInHost />
+      <BetaWelcome />
       <CropHost />
       <ExternalLinkHost />
       {tour && (

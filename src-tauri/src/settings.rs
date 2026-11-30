@@ -237,6 +237,8 @@ wire_enum! {
         PomodoroView = "pomodoro_view",
         /// Nível da IA na nuvem do Grifo: "economico" (padrão) ou "caprichado"
         CloudModel = "cloud_model",
+        /// Boas-vindas do beta (oferta do teste grátis) já vista: "on"
+        BetaWelcome = "beta_welcome",
     }
 }
 

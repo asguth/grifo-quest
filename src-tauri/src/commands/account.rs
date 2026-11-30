@@ -31,6 +31,13 @@ pub async fn account_sign_in_password(state: State<'_, AccountState>, email: Str
     state.sign_in_password(&email, &password).await
 }
 
+/// Criar conta com e-mail e senha (entra na hora).
+#[tauri::command]
+#[specta::specta]
+pub async fn account_sign_up_password(state: State<'_, AccountState>, email: String, password: String) -> AppResult<AccountStatus> {
+    state.sign_up_password(&email, &password).await
+}
+
 /// Entrar (ou criar a conta) com o Google: abre o navegador e espera a volta em 127.0.0.1.
 #[tauri::command]
 #[specta::specta]

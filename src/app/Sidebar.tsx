@@ -11,7 +11,8 @@ import { spring } from "@/lib/motion";
 import { getFlag, saveFlag } from "@/lib/prefs";
 import { clock, timerFraction, timerLabel, timerSeconds, useTimer } from "@/lib/timer";
 import { sfx } from "@/lib/sound";
-import { formatCoins } from "@/lib/cloudAi";
+import { usageOf } from "@/lib/usage";
+import { UsageBar, UsagePopover } from "./UsagePopover";
 import { cn, warn } from "@/lib/utils";
 import { badgeOf, visibleSlots, type Navigate, type SlotId } from "./nav";
 import { UpdateButton } from "./UpdateButton";
@@ -199,26 +200,29 @@ function AccountChip({ account, collapsed, go }: { account: Account; collapsed: 
   };
   // sem login, nada no menu: quem não assina não é incomodado (a conta fica em Configurações → Conta)
   if (!account.signedIn) return null;
+  const usage = usageOf(account);
+  const label = account.trial ? "Teste grátis" : tier ? tier.name : account.cloud ? "Cloud ativo" : "Conta grátis";
   return (
-    <button
-      onClick={openAccount}
-      title={collapsed ? account.name : account.email}
-      className={cn("mb-3 flex items-center gap-2.5 rounded-xl bg-secondary/60 p-1.5 text-left hover:bg-secondary", collapsed && "justify-center")}
-    >
-      <PersonPhoto p={{ id: account.id, display_name: account.name, photo_url: account.photo }} size={36} />
-      {!collapsed && (
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{account.name}</span>
-          <span className="block truncate text-[11px]" style={tier && !account.trial ? { color: tier.tone.fg } : undefined}>
-            {account.trial ? "Teste grátis" : tier ? tier.name : account.community ? "Cloud ativo" : "sem assinatura"}
-          </span>
-          {account.coins !== null && (
-            <span className="tabular block truncate text-[11px] text-muted-foreground" title="Moedas da IA na nuvem do Grifo (renovam todo mês)">
-              {formatCoins(account.coins)}
+    <UsagePopover account={account} openAccount={openAccount}>
+      <button
+        title={collapsed ? account.name : undefined}
+        aria-label="Conta e uso de moedas"
+        className={cn("mb-3 flex w-full items-center gap-2.5 rounded-xl bg-secondary/60 p-1.5 text-left hover:bg-secondary", collapsed && "justify-center")}
+      >
+        <PersonPhoto p={{ id: account.id, display_name: account.name, photo_url: account.photo }} size={36} />
+        {!collapsed && (
+          <span className="min-w-0 flex-1 space-y-1 pr-1">
+            <span className="block truncate text-sm font-medium leading-tight">{account.name}</span>
+            <span className="flex items-baseline justify-between gap-2 text-[11px] leading-tight">
+              <span className="truncate" style={tier && !account.trial ? { color: tier.tone.fg } : undefined}>
+                {label}
+              </span>
+              {usage && <span className="tabular shrink-0 text-muted-foreground">{usage.pct}%</span>}
             </span>
-          )}
-        </span>
-      )}
-    </button>
+            {usage ? <UsageBar usage={usage} /> : account.trialAvailable && <span className="block text-[11px] text-primary">Ativar 7 dias grátis</span>}
+          </span>
+        )}
+      </button>
+    </UsagePopover>
   );
 }

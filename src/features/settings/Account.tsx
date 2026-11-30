@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { CloudUpload, Loader2, LogIn, LogOut, Palette, ShieldCheck, Sparkles, Users } from "lucide-react";
+import { CloudUpload, Eye, EyeOff, Loader2, LogIn, LogOut, Palette, ShieldCheck, Sparkles, UserPlus, Users } from "lucide-react";
 import { Mascot } from "@/components/Mascot";
 import { PersonPhoto } from "@/components/PersonPhoto";
 import { TierBadge } from "@/components/TierBadge";
@@ -20,7 +20,6 @@ import { AdminPanel, useIsAdmin } from "./AdminPanel";
 import { acceptCurrentTerms } from "@/lib/terms";
 import { requireSignIn } from "@/lib/signin";
 import { openLegal } from "@/lib/legal";
-import { inviteMessage, looksLikeInvite, normalizeInvite, redeemInvite } from "@/lib/invite";
 import { Segmented } from "@/components/Segmented";
 import { backupDate, CloudRestoreList } from "./CloudRestore";
 import { CancelPlan, PlanCards } from "./Plans";
@@ -337,48 +336,34 @@ function GoogleMark() {
 }
 
 /**
- * Login e cadastro do Grifo Quest Cloud. `bare`: sem moldura nem mascote (dentro do assistente).
- * Padrão: código de 6 dígitos no e-mail (cria a conta na primeira vez; convite do beta opcional).
- * "Senha" fica para contas criadas no painel. Os dois pedem o aceite dos termos.
+ * Login e cadastro do Grifo Quest Cloud. `bare`: sem moldura nem mascote (popup e assistente).
+ * Google ou e-mail e senha ("Criar conta" entra na hora, sem código no e-mail). Os dois pedem o
+ * aceite dos termos, marcado uma vez no topo.
  */
 export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; bare?: boolean }) {
-  const [mode, setMode] = useState<"codigo" | "senha">("codigo");
+  const [mode, setMode] = useState<"entrar" | "criar">("entrar");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [invite, setInvite] = useState("");
-  const [code, setCode] = useState("");
-  const [sent, setSent] = useState(false);
+  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [waitingGoogle, setWaitingGoogle] = useState(false);
-  const inviteCode = normalizeInvite(invite);
-  const inviteOk = !inviteCode || looksLikeInvite(inviteCode);
-  const ready =
-    agreed && !!email.trim() && (mode === "senha" ? !!password : sent ? code.replace(/\D/g, "").length >= 6 : inviteOk);
+  const ready = agreed && !!email.trim() && password.length >= (mode === "criar" ? 8 : 1);
 
-  /** Depois de entrar: aceite dos termos e convite no servidor (se falharem, a faixa e o suporte resolvem). */
+  /** Depois de entrar: grava o aceite dos termos no servidor (se falhar, a faixa pede de novo). */
   async function finish(s: AccountStatus) {
     forgetCloudAccess();
     await acceptCurrentTerms().catch((e) => warn("aceitar os termos", e));
-    if (inviteCode) {
-      try {
-        const m = inviteMessage(await redeemInvite(inviteCode));
-        toast(m.text, m.good ? "success" : "info");
-      } catch (e) {
-        warn("usar o convite", e);
-      }
-    }
     emit("terms");
     onDone(s);
   }
 
-  /** Google: abre o navegador e espera a volta (até 3 min). O aceite dos termos vale igual. */
+  /** Google: abre o navegador e espera a volta (até 3 min). */
   const google = async () => {
     setBusy(true);
     setWaitingGoogle(true);
     try {
-      const s = await commands.accountSignInGoogle();
-      await finish(s);
+      await finish(await commands.accountSignInGoogle());
     } catch (e) {
       toastError(e);
     } finally {
@@ -390,19 +375,9 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
   const submit = async () => {
     setBusy(true);
     try {
-      if (mode === "senha") {
-        const s = await commands.accountSignInPassword(email, password);
-        setPassword("");
-        await finish(s);
-      } else if (!sent) {
-        await commands.accountSendCode(email);
-        setSent(true);
-        toast("Código enviado. Confira a caixa de entrada (e o spam).", "success");
-      } else {
-        const s = await commands.accountVerifyCode(email, code);
-        setCode("");
-        await finish(s);
-      }
+      const s = mode === "criar" ? await commands.accountSignUpPassword(email, password) : await commands.accountSignInPassword(email, password);
+      setPassword("");
+      await finish(s);
     } catch (e) {
       toastError(e);
     } finally {
@@ -410,31 +385,9 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
     }
   };
 
-  const terms = (
-    <label className="flex items-start gap-2 text-sm text-muted-foreground">
-      <input type="checkbox" className="mt-1 size-4 accent-[var(--primary)]" checked={agreed} disabled={busy} onChange={(e) => setAgreed(e.target.checked)} />
-      <span>
-        Li e aceito os{" "}
-        <button type="button" className="text-primary hover:underline" onClick={() => openLegal("termos")}>
-          termos de uso
-        </button>{" "}
-        e a{" "}
-        <button type="button" className="text-primary hover:underline" onClick={() => openLegal("privacidade")}>
-          política de privacidade
-        </button>
-        .
-      </span>
-    </label>
-  );
-
   return (
     <section className={cn("space-y-6", !bare && "rounded-2xl border border-border bg-card p-7 shadow-soft")}>
-      {bare ? (
-        <p className="rounded-xl bg-secondary/60 px-4 py-3 text-sm">
-          Crie sua conta com o e-mail (7 dias grátis da IA na nuvem e do backup, sem cartão; com convite do beta, 14 dias). Sem conta, o app funciona
-          completo no seu PC.
-        </p>
-      ) : (
+      {!bare && (
         <div className="flex flex-col items-center gap-3 text-center">
           <motion.div {...breathe}>
             <Mascot look="crown" scale={5} />
@@ -442,9 +395,8 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
           <div className="max-w-md space-y-1">
             <h2 className="retro text-xs text-primary">Grifo Quest Cloud</h2>
             <p className="text-sm text-muted-foreground">
-              Entre ou crie sua conta para usar a IA na nuvem, o backup e a comunidade. É opcional: sem conta, o app funciona igual no seu PC.
+              Entre ou crie sua conta: a comunidade é grátis, e a IA na nuvem e o backup vêm com o teste grátis. Sem conta, o app funciona igual no seu PC.
             </p>
-            <p className="text-xs text-muted-foreground">Conta nova ganha 7 dias grátis, sem cartão.</p>
           </div>
         </div>
       )}
@@ -456,72 +408,71 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
           if (ready && !busy) void submit();
         }}
       >
+        <label className="flex cursor-pointer items-start gap-2 rounded-xl bg-secondary/50 px-3 py-2.5 text-sm text-muted-foreground">
+          <input type="checkbox" className="mt-1 size-4 accent-[var(--primary)]" checked={agreed} disabled={busy} onChange={(e) => setAgreed(e.target.checked)} />
+          <span>
+            Li e aceito os{" "}
+            <button type="button" className="text-primary hover:underline" onClick={() => openLegal("termos")}>
+              termos de uso
+            </button>{" "}
+            e a{" "}
+            <button type="button" className="text-primary hover:underline" onClick={() => openLegal("privacidade")}>
+              política de privacidade
+            </button>
+            .
+          </span>
+        </label>
+
         <Button type="button" variant="secondary" size="lg" className="h-10 w-full" disabled={busy || !agreed} onClick={() => void google()}>
           {waitingGoogle ? <Loader2 className="animate-spin" /> : <GoogleMark />}
           {waitingGoogle ? "Termine no navegador…" : "Continuar com Google"}
         </Button>
-        {!agreed && <p className="-mt-2 text-center text-xs text-muted-foreground">Marque o aceite dos termos (lá embaixo) para continuar.</p>}
+
         <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span className="h-px flex-1 bg-border" /> ou com o e-mail <span className="h-px flex-1 bg-border" />
+          <span className="h-px flex-1 bg-border" /> ou com e-mail e senha <span className="h-px flex-1 bg-border" />
         </div>
+
         <Segmented
-          label="Como entrar"
+          label="Entrar ou criar conta"
           value={mode}
-          onChange={(m) => {
-            setMode(m);
-            setSent(false);
-          }}
+          onChange={setMode}
           options={[
-            ["codigo", "Código no e-mail"],
-            ["senha", "Senha"],
+            ["entrar", "Entrar"],
+            ["criar", "Criar conta"],
           ]}
         />
         <div className="space-y-1.5">
           <Label htmlFor="account-email">E-mail</Label>
-          <Input
-            id="account-email"
-            type="email"
-            autoComplete="email"
-            autoFocus
-            value={email}
-            disabled={busy || sent}
-            onChange={(e) => setEmail(e.target.value)}
-            className="h-10"
-          />
+          <Input id="account-email" type="email" autoComplete="email" value={email} disabled={busy} onChange={(e) => setEmail(e.target.value)} className="h-10" />
         </div>
-        {mode === "senha" ? (
-          <div className="space-y-1.5">
-            <Label htmlFor="account-password">Senha</Label>
-            <Input id="account-password" type="password" autoComplete="current-password" value={password} disabled={busy} onChange={(e) => setPassword(e.target.value)} className="h-10" />
-          </div>
-        ) : sent ? (
-          <div className="space-y-1.5">
-            <Label htmlFor="account-code">Código de 6 dígitos</Label>
+        <div className="space-y-1.5">
+          <Label htmlFor="account-password">Senha</Label>
+          <div className="relative">
             <Input
-              id="account-code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              autoFocus
-              value={code}
+              id="account-password"
+              type={show ? "text" : "password"}
+              autoComplete={mode === "criar" ? "new-password" : "current-password"}
+              value={password}
               disabled={busy}
-              onChange={(e) => setCode(e.target.value)}
-              className="tabular h-10 tracking-[0.4em]"
+              onChange={(e) => setPassword(e.target.value)}
+              className="h-10 pr-10"
             />
-            <button type="button" className="text-xs text-muted-foreground hover:text-foreground" disabled={busy} onClick={() => setSent(false)}>
-              Trocar o e-mail ou pedir outro código
+            <button
+              type="button"
+              aria-label={show ? "Esconder a senha" : "Mostrar a senha"}
+              className="absolute top-1/2 right-2 grid size-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:text-foreground"
+              onClick={() => setShow((v) => !v)}
+            >
+              {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </button>
           </div>
-        ) : (
-          <div className="space-y-1.5">
-            <Label htmlFor="account-invite">Convite do beta (opcional)</Label>
-            <Input id="account-invite" placeholder="GRIFO-XXXX-XXXX" value={invite} disabled={busy} onChange={(e) => setInvite(e.target.value)} className="h-10 uppercase" />
-            {!inviteOk && <p className="text-xs text-destructive">O convite tem o formato GRIFO-XXXX-XXXX.</p>}
-          </div>
-        )}
-        {terms}
+          {mode === "criar" && <p className="text-xs text-muted-foreground">Pelo menos 8 caracteres, com letras e números.</p>}
+        </div>
         <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || !ready}>
-          <LogIn /> {busy ? "Aguarde…" : mode === "codigo" && !sent ? "Enviar código" : "Entrar"}
+          {busy && !waitingGoogle ? <Loader2 className="animate-spin" /> : mode === "criar" ? <UserPlus /> : <LogIn />}
+          {mode === "criar" ? "Criar conta" : "Entrar"}
         </Button>
+        {!agreed && <p className="text-center text-xs text-muted-foreground">Marque o aceite dos termos (no topo) para continuar.</p>}
       </form>
       {!bare && <Perks />}
     </section>

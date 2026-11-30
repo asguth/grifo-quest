@@ -49,7 +49,7 @@ export function CloudAiCard({ account }: { account: Account }) {
           Política de privacidade
         </button>
       </p>
-      {!account.community && (
+      {!account.cloud && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-secondary/60 p-3 text-sm">
           <span>Toda conta nova ganha 7 dias grátis com 1.500 moedas. Depois, é parte da assinatura.</span>
           <Button size="sm" onClick={openAccount}>

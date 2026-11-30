@@ -104,6 +104,15 @@ pub struct Plan {
     /// Plano da renovação (o fundador renova como escudeiro_anual).
     #[serde(default)]
     pub renova_como: Option<String>,
+    /// A pessoa ainda pode ativar o teste grátis (uma vez por conta).
+    #[serde(default)]
+    pub trial_disponivel: bool,
+    /// Moedas que o período atual dá (barra de uso: gastas = isto − saldo).
+    #[serde(default)]
+    pub moedas_periodo: i32,
+    /// ISO 8601: quando o período atual começou.
+    #[serde(default)]
+    pub periodo_inicio: Option<String>,
 }
 
 /// Aviso do dev para todos que usam o app (popup ao abrir).
@@ -167,6 +176,21 @@ fn normalize_email(email: &str) -> AppResult<String> {
     if ok { Ok(e) } else { Err(AppError::Invalid("Esse e-mail não parece certo.".into())) }
 }
 
+/// Senha nova: 8 a 72 caracteres (72 é o limite do bcrypt do Supabase), com letra e número.
+fn check_new_password(p: &str) -> AppResult<()> {
+    let n = p.chars().count();
+    if n < 8 {
+        return Err(AppError::Invalid("A senha precisa de pelo menos 8 caracteres.".into()));
+    }
+    if p.len() > 72 {
+        return Err(AppError::Invalid("A senha pode ter no máximo 72 caracteres.".into()));
+    }
+    if !p.chars().any(char::is_alphabetic) || !p.chars().any(|c| c.is_ascii_digit()) {
+        return Err(AppError::Invalid("Use letras e números na senha.".into()));
+    }
+    Ok(())
+}
+
 /// Só os dígitos do código (a pessoa pode colar "123 456").
 fn normalize_code(code: &str) -> AppResult<String> {
     let c: String = code.chars().filter(char::is_ascii_digit).collect();
@@ -186,6 +210,9 @@ fn auth_error(status: u16, body: &str) -> AppError {
         }
         "user_banned" => "Esta conta está suspensa.".to_string(),
         "invalid_credentials" => "E-mail ou senha errados.".to_string(),
+        "user_already_exists" | "email_exists" => "Já existe uma conta com esse e-mail. Entre com a senha ou com o Google.".to_string(),
+        "weak_password" => "Senha fraca. Use pelo menos 8 caracteres, com letras e números.".to_string(),
+        "signup_disabled" => "Criar conta está desligado no momento.".to_string(),
         "email_not_confirmed" => "Este e-mail ainda não foi confirmado.".to_string(),
         _ => {
             let msg = ["msg", "error_description", "message"].iter().find_map(|k| v.get(*k).and_then(Value::as_str)).unwrap_or(body);
@@ -299,7 +326,19 @@ impl AccountState {
         self.start(session_of(&v)?).await
     }
 
-    /// Entrar com e-mail e senha (conta criada no painel do Supabase; não depende de e-mail).
+    /// Criar conta com e-mail e senha, na hora (sem código no e-mail: o "Confirm email" do Supabase
+    /// fica desligado no beta). Se o servidor ainda pedir confirmação, avisa em vez de entrar.
+    pub async fn sign_up_password(&self, email: &str, password: &str) -> AppResult<AccountStatus> {
+        let email = normalize_email(email)?;
+        check_new_password(password)?;
+        let v = auth_post("signup", json!({ "email": email, "password": password }), None).await?;
+        if v.get("access_token").is_none() {
+            return Err(AppError::Invalid("Conta criada. Confirme pelo link que chegou no seu e-mail e depois entre com a senha.".into()));
+        }
+        self.start(session_of(&v)?).await
+    }
+
+    /// Entrar com e-mail e senha.
     pub async fn sign_in_password(&self, email: &str, password: &str) -> AppResult<AccountStatus> {
         let email = normalize_email(email)?;
         if password.is_empty() {
@@ -607,6 +646,15 @@ mod tests {
         for bad in ["", "ana", "ana@", "@mail.com", "ana@mail", "ana@.com", "a na@mail.com"] {
             assert!(normalize_email(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn new_password_rules() {
+        assert!(check_new_password("abc12345").is_ok());
+        for bad in ["abc1234", "abcdefgh", "12345678", &"a1".repeat(40)] {
+            assert!(check_new_password(bad).is_err(), "{bad}");
+        }
+        assert!(auth_error(422, r#"{"error_code":"user_already_exists"}"#).to_string().contains("Já existe"));
     }
 
     #[test]

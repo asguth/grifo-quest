@@ -14,38 +14,29 @@ O Grifo Quest é um app para Windows que organiza os estudos para concursos púb
 ## 2. O app e a conta
 
 - O app é gratuito e roda no seu computador. O código é aberto (licença GNU AGPL-3.0).
-- A **conta do Grifo Quest Cloud é opcional**. Ela serve para a comunidade, o backup na nuvem e a IA
-  na nuvem do Grifo. Sem conta, o app funciona completo no seu PC.
+- A **conta do Grifo Quest Cloud é opcional**. Você cria com **e-mail e senha** ou com a sua **conta
+  Google**. Sem conta, o app funciona completo no seu PC.
+- Com conta, a **comunidade é grátis** (mural, fóruns, amigos e mensagens). A IA na nuvem e o backup
+  na nuvem vêm com o teste grátis ou com a assinatura.
 - Para criar conta você precisa ter **18 anos ou mais**, ou autorização de um responsável. **[REVISAR]**
-- Você é responsável pelo acesso ao seu e-mail (é por ele que chega o código de entrada) e pelo que
-  publica na comunidade.
+- Você é responsável pela sua senha (ou pela sua conta Google) e pelo que publica na comunidade.
 
 ## 3. Assinatura e teste grátis
 
-- **Teste grátis:** toda conta nova ganha **7 dias** de acesso aos recursos da nuvem, com **1.500
-  moedas** de IA, sem cartão, uma vez por conta. Quem entra com convite do beta pode ganhar um
-  período maior, informado no convite.
-- **Planos** (preços em vigor mostrados no app e no site antes da compra):
-  - **Escudeiro do Grifo mensal**: comunidade, backup na nuvem e **8.000 moedas por mês** para a IA
-    na nuvem. Cobrado no cartão todo mês, até você cancelar.
-  - **Escudeiro do Grifo anual**: o mesmo, por 12 meses, pago de uma vez (Pix ou cartão). **Não há
-    cobrança automática no fim do ano:** avisamos **15 dias antes** do vencimento, no app e por
-    e-mail, e você decide se renova.
-  - **Grifo Ancestral (fundador)**: oferta de lançamento com **100 vagas que não reabrem**. Vale por
-    **1 ano**, pago de uma vez (Pix ou cartão). Ao fim desse ano, a renovação é como **Escudeiro
-    anual, pelo preço vigente**, também sem cobrança automática: avisamos **15 dias antes**. O **selo
-    e a skin de fundador são permanentes**, com ou sem assinatura. **Nenhum benefício de IA é
-    vitalício.**
-- **Moedas:** medem o uso da IA na nuvem. Renovam no início de cada mês do período pago e **não
-  acumulam** de um mês para o outro. Não têm valor em dinheiro, não são reembolsáveis nem
-  transferíveis. O custo de cada tarefa aparece no app antes do uso, e pedido que falha não é cobrado.
+- **Teste grátis:** você **escolhe** ativar quando quiser, uma vez por conta: **7 dias** de IA na
+  nuvem com **1.500 moedas** e backup na nuvem, sem cartão. Nada é cobrado no fim do teste.
+- **Escudeiro do Grifo** (preço em vigor mostrado no app antes da compra): IA na nuvem com **8.000
+  moedas por mês** e backup na nuvem. Cobrado no cartão todo mês, até você cancelar.
+- **Moedas:** medem o uso da IA na nuvem. Renovam a cada mês pago e **não acumulam** de um mês para
+  o outro. Não têm valor em dinheiro, não são reembolsáveis nem transferíveis. O custo de cada tarefa
+  aparece no app antes do uso, e pedido que falha não é cobrado.
 - Pagamento processado pelo **Mercado Pago**. O Grifo Quest não recebe nem guarda dados do seu cartão.
+- Selos de fundador já concedidos continuam valendo para sempre.
 
 ## 4. Cancelamento e arrependimento
 
 - Você pode **cancelar quando quiser** em Configurações → Conta. O acesso continua até o fim do
-  período já pago e nada mais é cobrado. Nos planos pagos de uma vez (anual e fundador), cancelar só
-  desliga o lembrete de renovação.
+  período já pago e nada mais é cobrado.
 - **Direito de arrependimento:** em até **7 dias** da contratação (Código de Defesa do Consumidor,
   art. 49), você pode desistir e receber o valor pago de volta, pelo mesmo meio de pagamento, pedindo
   em contato@grifoquest.com.br. **[REVISAR: abatimento das moedas usadas no período?]**

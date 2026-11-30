@@ -12,6 +12,8 @@ export const commands = {
 	accountSignInPassword: (email: string, password: string, options?: InvokeOptions) => __TAURI_INVOKE<AccountStatus_Serialize>("account_sign_in_password", { email, password }, options),
 	/**  Entrar (ou criar a conta) com o Google: abre o navegador e espera a volta em 127.0.0.1. */
 	accountSignInGoogle: (options?: InvokeOptions) => __TAURI_INVOKE<AccountStatus_Serialize>("account_sign_in_google", undefined, options),
+	/**  Criar conta com e-mail e senha (entra na hora). */
+	accountSignUpPassword: (email: string, password: string, options?: InvokeOptions) => __TAURI_INVOKE<AccountStatus_Serialize>("account_sign_up_password", { email, password }, options),
 	accountAccess: (options?: InvokeOptions) => __TAURI_INVOKE<CloudAccess>("account_access", undefined, options),
 	accountSignOut: (options?: InvokeOptions) => __TAURI_INVOKE<null>("account_sign_out", undefined, options),
 	accountPlan: (options?: InvokeOptions) => __TAURI_INVOKE<Plan_Serialize>("account_plan", undefined, options),
@@ -1159,6 +1161,12 @@ export type Plan_Deserialize = {
 	pagamento_unico?: boolean,
 	/**  Plano da renovação (o fundador renova como escudeiro_anual). */
 	renova_como?: string | null,
+	/**  A pessoa ainda pode ativar o teste grátis (uma vez por conta). */
+	trial_disponivel?: boolean,
+	/**  Moedas que o período atual dá (barra de uso: gastas = isto − saldo). */
+	moedas_periodo?: number,
+	/**  ISO 8601: quando o período atual começou. */
+	periodo_inicio?: string | null,
 };
 
 /**  Assinatura de quem está logado (lida do servidor: `my_plan`). */
@@ -1184,6 +1192,12 @@ export type Plan_Serialize = {
 	pagamento_unico: boolean,
 	/**  Plano da renovação (o fundador renova como escudeiro_anual). */
 	renova_como: string | null,
+	/**  A pessoa ainda pode ativar o teste grátis (uma vez por conta). */
+	trial_disponivel: boolean,
+	/**  Moedas que o período atual dá (barra de uso: gastas = isto − saldo). */
+	moedas_periodo: number,
+	/**  ISO 8601: quando o período atual começou. */
+	periodo_inicio: string | null,
 };
 
 export type PlannerEvent = PlannerEvent_Serialize | PlannerEvent_Deserialize;
@@ -1636,7 +1650,9 @@ export type UiKey = "theme" | "home_layout" | "sound" | "sidebar_collapsed" | "w
 /**  Pomodoro: layout do relógio, sons e tela cheia (JSON, `src/lib/pomodoro.ts`) */
 "pomodoro_view" | 
 /**  Nível da IA na nuvem do Grifo: "economico" (padrão) ou "caprichado" */
-"cloud_model";
+"cloud_model" | 
+/**  Boas-vindas do beta (oferta do teste grátis) já vista: "on" */
+"beta_welcome";
 
 export type UpdateInfo = UpdateInfo_Serialize | UpdateInfo_Deserialize;
 

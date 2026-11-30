@@ -70,6 +70,25 @@
 
 /* Em camada: fora dela, este `*` vencia os utilitários (`[scrollbar-width:none]` não escondia nada). */
 @layer base {
+  /* O Tailwind 4 tirou a mãozinha dos botões: tudo que é clicável volta a mostrar. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="option"],
+  [role="menuitem"],
+  a[href],
+  summary,
+  label[for],
+  label:has(> input[type="checkbox"]),
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
   * { scrollbar-width: thin; scrollbar-color: color-mix(in oklch, var(--foreground) 22%, transparent) transparent; }
 }
 

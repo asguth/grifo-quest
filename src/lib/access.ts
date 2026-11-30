@@ -15,8 +15,17 @@ export type Account = {
   id: string;
   /** Foto do perfil da comunidade, se tiver. */
   photo: string | null;
-  /** Assinatura ativa: libera a Comunidade (quem decide de verdade é o servidor). */
+  /** Conta logada: a Comunidade é livre no beta aberto (quem decide de verdade é o servidor). */
   community: boolean;
+  /** Teste grátis ou plano valendo: libera a IA na nuvem e o backup. */
+  cloud: boolean;
+  /** Ainda pode ativar o teste grátis (uma vez por conta). */
+  trialAvailable: boolean;
+  /** Moedas que o período dá (barra de uso). */
+  coinsPeriod: number;
+  /** ISO: início e fim do período (teste ou mês pago). */
+  periodStart: string | null;
+  periodEnd: string | null;
   /** Plano ativo (escudeiro, forjador, ancestral). */
   plan: string | null;
   /** Teste grátis valendo. */
@@ -25,7 +34,23 @@ export type Account = {
   coins: number | null;
 };
 
-export const NO_ACCOUNT: Account = { available: false, signedIn: false, email: "", name: "", id: "", photo: null, community: false, plan: null, trial: false, coins: null };
+export const NO_ACCOUNT: Account = {
+  available: false,
+  signedIn: false,
+  email: "",
+  name: "",
+  id: "",
+  photo: null,
+  community: false,
+  cloud: false,
+  trialAvailable: false,
+  coinsPeriod: 0,
+  periodStart: null,
+  periodEnd: null,
+  plan: null,
+  trial: false,
+  coins: null,
+};
 
 async function loadAccount(): Promise<Account> {
   const s = await commands.accountStatus();
@@ -33,21 +58,25 @@ async function loadAccount(): Promise<Account> {
   const email = s.email ?? "";
   const base: Account = { ...NO_ACCOUNT, available: true, signedIn: s.signed_in, email, id: s.user_id ?? email, name: email.split("@")[0] ?? "" };
   if (!s.signed_in) return base;
-  let community = false;
-  let plan: string | null = null;
-  let trial = false;
-  let coins: number | null = null;
+  // beta aberto: qualquer conta logada usa a comunidade; a nuvem (IA, backup) pede teste ou plano
+  let withPlan: Account = { ...base, community: true };
   try {
     const p = await commands.accountPlan();
-    community = p.active;
-    plan = p.active ? p.plan : null;
-    trial = p.active && p.trial;
-    coins = p.active ? p.saldo_moedas : null;
+    withPlan = {
+      ...withPlan,
+      cloud: p.active,
+      plan: p.active ? p.plan : null,
+      trial: p.active && p.trial,
+      coins: p.active ? p.saldo_moedas : null,
+      trialAvailable: p.trial_disponivel,
+      coinsPeriod: p.moedas_periodo,
+      periodStart: p.periodo_inicio,
+      periodEnd: p.current_period_end,
+    };
   } catch (e) {
     warn("conferir a assinatura", e);
   }
-  const withPlan = { ...base, community, plan, trial, coins };
-  if (!community || !s.user_id) return withPlan;
+  if (!s.user_id) return withPlan;
   try {
     const rows = await rest<{ display_name: string; photo_url: string | null }[]>(`profiles?id=eq.${s.user_id}&select=display_name,photo_url`);
     const p = rows[0];

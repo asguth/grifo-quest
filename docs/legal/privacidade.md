@@ -21,7 +21,7 @@ Canal para qualquer pedido sobre os seus dados: **contato@grifoquest.com.br**.
 
 | Dado | Para quê | Base legal (LGPD, art. 7º) |
 |---|---|---|
-| E-mail e identificador da conta | Entrar (código por e-mail), avisos da conta e da assinatura | Execução de contrato |
+| E-mail, senha (guardada só como hash, nunca em texto) e identificador da conta; com o Google, também nome e foto da conta Google | Entrar, avisos da conta e da assinatura | Execução de contrato |
 | Perfil da comunidade (nome, @, foto, capa, bio, cargo), publicações, comentários, mensagens privadas, amizades, comunidades | Funcionar a comunidade | Execução de contrato |
 | Assinatura, pagamentos (status, plano, datas; **nunca** dados do cartão) | Liberar o plano, cobrar, emitir comprovantes, cumprir obrigações fiscais | Execução de contrato; obrigação legal |
 | Moedas e uso da IA (tarefa, modelo, tokens, custo, data) | Cobrar o uso, limitar abuso, calcular preços | Execução de contrato; legítimo interesse |
@@ -37,6 +37,7 @@ A **voz** da sala de aula é transcrita no seu PC e não sai dele. O áudio nunc
 | Quem | O que recebe | Onde |
 |---|---|---|
 | **Supabase** (banco, login, arquivos, funções) | Tudo da seção 3 que fica na nuvem | **[REVISAR: região do projeto]** |
+| **Google (login)** | Só quando você escolhe "Continuar com Google": o Google confirma quem você é e nos passa e-mail, nome e foto | EUA e outros |
 | **Google (Gemini API)** | Só o texto de cada pedido de IA, **quando você usa a IA na nuvem do Grifo**. Veja o aviso abaixo. | EUA e outros |
 | **Mercado Pago** | Dados do pagamento que você informa a ele | Brasil |
 | **Brevo** | Seu e-mail e o texto dos e-mails que enviamos | União Europeia |

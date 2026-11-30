@@ -37,6 +37,7 @@ fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         account::account_verify_code,
         account::account_sign_in_password,
         account::account_sign_in_google,
+        account::account_sign_up_password,
         account::account_access,
         account::account_sign_out,
         account::account_plan,
