@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowDownRight, ArrowUpRight, Coins, Download, Loader2, Megaphone, RefreshCw, TriangleAlert, Users, Wallet, Wand2 } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChartNoAxesCombined, Coins, Download, Loader2, Megaphone, RefreshCw, TriangleAlert, Users, Wallet, Wand2 } from "lucide-react";
 import { SectionTabs } from "@/components/SectionTabs";
 import { toast, toastError } from "@/components/toast";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import { formatDate } from "@/lib/format";
 import { taskName } from "@/lib/usage";
 import { cn, warn } from "@/lib/utils";
 import { Announcements, Inbox } from "@/features/settings/AdminPanel";
+import { UsersTab } from "./UsersTab";
 import { ChartCard, DailyChart, DownloadsChart, MarginChart, RankChart, SERIES, SignupsChart } from "./charts";
 
 /** Planos à venda (o gráfico de margem mostra só estes). */
@@ -29,7 +30,7 @@ const PLAN_NAMES: Record<string, string> = { escudeiro_mensal: "Escudeiro mensal
 const REASONS: Record<string, string> = { caro: "Ficou caro", nao_uso: "Quase não uso", ia_fraca: "IA não ajudou", passei: "Passei!", desisti: "Parei de estudar", outro: "Outro" };
 const TASKS = ["questoes", "explicar", "tira_duvidas", "sala_avaliador_aluno", "resumo", "flashcards", "materias_cargo"];
 
-type Tab = "geral" | "ia" | "pessoas" | "downloads" | "avisos";
+type Tab = "geral" | "usuarios" | "ia" | "pessoas" | "downloads" | "avisos";
 
 /** Tela Admin (só a conta de admin vê no menu; o servidor recusa os outros). */
 export default function AdminScreen() {
@@ -75,7 +76,8 @@ export default function AdminScreen() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: "geral", label: "Visão geral", icon: Users },
+          { id: "geral", label: "Visão geral", icon: ChartNoAxesCombined },
+          { id: "usuarios", label: "Usuários", icon: Users },
           { id: "ia", label: "IA e moedas", icon: Coins },
           { id: "pessoas", label: "Retenção", icon: Wallet },
           { id: "downloads", label: "Downloads", icon: Download },
@@ -85,7 +87,7 @@ export default function AdminScreen() {
 
       {error && <p className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</p>}
       {!m || !s ? (
-        tab !== "downloads" && tab !== "avisos" && !error && <Loader2 className="size-6 animate-spin text-muted-foreground" />
+        tab !== "downloads" && tab !== "avisos" && tab !== "usuarios" && !error && <Loader2 className="size-6 animate-spin text-muted-foreground" />
       ) : (
         <>
           {tab === "geral" && <Overview m={m} s={s} />}
@@ -93,6 +95,7 @@ export default function AdminScreen() {
           {tab === "pessoas" && <PeopleTab m={m} />}
         </>
       )}
+      {tab === "usuarios" && <UsersTab />}
       {tab === "downloads" && <DownloadsTab />}
       {tab === "avisos" && (
         <div className="grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">

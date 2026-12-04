@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from "vitest";
-import { adminAlerts, dayLabel, deltaLabel, downloadsByRelease, heat, pct, weekCompare, type Day } from "./adminMetrics";
+import { adminAlerts, dayLabel, deltaLabel, downloadsByRelease, heat, pct, userSituation, weekCompare, type Day } from "./adminMetrics";
 
 describe("alertas do painel", () => {
   it("margem do P90 acima de 25% e reserva presa viram alerta", () => {
@@ -55,5 +55,15 @@ describe("séries da tela Admin", () => {
     expect(heat(0)).toBe(0.12);
     expect(heat(100)).toBe(0.9);
     expect(dayLabel("2026-11-30")).toBe("30/11");
+  });
+});
+
+describe("situação na lista de usuários", () => {
+  const base = { valendo: false, status: null, cancela_no_fim: false, completo: true, usou_teste: false };
+  it("uma palavra por conta", () => {
+    expect(userSituation({ ...base, completo: false }).label).toBe("Cadastro incompleto");
+    expect(userSituation({ ...base, valendo: true, status: "trial" }).label).toBe("Em teste");
+    expect(userSituation({ ...base, valendo: true, status: "active", cancela_no_fim: true }).label).toBe("Pagante (cancelando)");
+    expect(userSituation({ ...base, usou_teste: true }).label).toBe("Grátis (teste usado)");
   });
 });

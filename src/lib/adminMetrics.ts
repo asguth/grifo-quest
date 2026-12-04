@@ -114,3 +114,34 @@ export function dayLabel(iso: string): string {
   const [, m, d] = iso.slice(0, 10).split("-");
   return `${d}/${m}`;
 }
+
+// ---- lista de usuários (`rpc/admin_users`) ----
+
+export type AdminUser = {
+  id: string;
+  email: string | null;
+  created_at: string;
+  handle: string | null;
+  display_name: string | null;
+  photo_url: string | null;
+  last_seen_at: string | null;
+  plan_id: string | null;
+  status: string | null;
+  current_period_end: string | null;
+  cancela_no_fim: boolean;
+  valendo: boolean;
+  completo: boolean;
+  admin: boolean;
+  usou_teste: boolean;
+  moedas: number;
+};
+export type AdminUsers = { total: number; usuarios: AdminUser[] };
+export type UserFilter = "todos" | "teste" | "pagantes" | "gratis" | "incompletos" | "ativos_7d";
+
+/** Situação da conta numa palavra (e o tom do selo). */
+export function userSituation(u: Pick<AdminUser, "valendo" | "status" | "cancela_no_fim" | "completo" | "usou_teste">): { label: string; tone: "primary" | "success" | "muted" | "warning" } {
+  if (!u.completo) return { label: "Cadastro incompleto", tone: "warning" };
+  if (u.valendo && u.status === "trial") return { label: "Em teste", tone: "primary" };
+  if (u.valendo) return { label: u.cancela_no_fim ? "Pagante (cancelando)" : "Pagante", tone: "success" };
+  return { label: u.usou_teste ? "Grátis (teste usado)" : "Grátis", tone: "muted" };
+}
