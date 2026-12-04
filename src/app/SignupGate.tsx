@@ -9,7 +9,9 @@ import { Check, Loader2, LogOut } from "lucide-react";
 import { Mascot } from "@/components/Mascot";
 import { toast, toastError } from "@/components/toast";
 import { Button } from "@/components/ui/button";
-import { DetailsFields, EMPTY_DETAILS, useHandleCheck, type DetailsDraft } from "@/features/settings/SignupFields";
+import { DetailsFields, EMPTY_DETAILS, TermsCheckbox, useHandleCheck, type DetailsDraft } from "@/features/settings/SignupFields";
+import { BetaNotice } from "@/features/settings/Plans";
+import { acceptCurrentTerms } from "@/lib/terms";
 import { commands } from "@/lib/bindings";
 import { emit } from "@/lib/bus";
 import { forgetCloudAccess } from "@/lib/cloud";
@@ -20,6 +22,7 @@ export function SignupGate({ signedIn, userId }: { signedIn: boolean; userId: st
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<DetailsDraft>(EMPTY_DETAILS);
   const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const handleState = useHandleCheck(open ? draft.handle : "");
   const problems = detailsProblems(draft);
 
@@ -49,6 +52,8 @@ export function SignupGate({ signedIn, userId }: { signedIn: boolean; userId: st
     setBusy(true);
     try {
       await completeSignup({ handle: draft.handle, phone: draft.phone, birth, name: draft.name });
+      await acceptCurrentTerms().catch((e) => warn("aceitar os termos", e));
+      emit("terms");
       setOpen(false);
       toast("Cadastro completo. Bem-vindo!", "success");
       emit("account");
@@ -83,23 +88,25 @@ export function SignupGate({ signedIn, userId }: { signedIn: boolean; userId: st
             <Mascot look="cap" scale={4} />
             <div className="space-y-1">
               <Dialog.Title className="font-semibold">Complete seu cadastro</Dialog.Title>
-              <Dialog.Description className="text-sm text-muted-foreground">Falta pouco: escolha seu @ da comunidade e confirme celular e nascimento. É uma vez só.</Dialog.Description>
+              <Dialog.Description className="text-sm text-muted-foreground">Falta pouco: escolha seu @ da comunidade, informe celular e nascimento e aceite os termos. É uma vez só.</Dialog.Description>
             </div>
           </div>
           <form
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              if (problems.length === 0 && handleState !== "taken" && !busy) void save();
+              if (agreed && problems.length === 0 && handleState !== "taken" && !busy) void save();
             }}
           >
             <DetailsFields value={draft} onChange={setDraft} disabled={busy} handleState={handleState} />
             {problems.length > 0 && draft.birthText.length === 10 && <p className="text-xs text-destructive">{problems[0]}</p>}
+            <BetaNotice />
+            <TermsCheckbox checked={agreed} onChange={setAgreed} disabled={busy} />
             <div className="flex items-center justify-between gap-3 pt-1">
               <Button type="button" variant="ghost" size="sm" onClick={() => void signOut()} disabled={busy}>
                 <LogOut /> Sair da conta
               </Button>
-              <Button type="submit" disabled={busy || problems.length > 0 || handleState === "taken" || handleState === "checking"}>
+              <Button type="submit" disabled={busy || !agreed || problems.length > 0 || handleState === "taken" || handleState === "checking"}>
                 {busy ? <Loader2 className="animate-spin" /> : <Check />} Concluir
               </Button>
             </div>

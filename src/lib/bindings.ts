@@ -31,6 +31,8 @@ export const commands = {
 	handleAvailable: (handle: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("handle_available", { handle }, options),
 	/**  Conta que este aparelho (ou esta conta) viu o aviso. Erro de rede não importa. */
 	announcementSeen: (id: string, device: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("announcement_seen", { id, device }, options),
+	/**  Teste grátis, planos e aviso do beta (funciona sem conta). */
+	cloudOffer: (options?: InvokeOptions) => __TAURI_INVOKE<CloudOffer_Serialize>("cloud_offer", undefined, options),
 	/**  Preço em moedas de cada tarefa na IA na nuvem do Grifo (não precisa de conta). */
 	cloudAiInfo: (options?: InvokeOptions) => __TAURI_INVOKE<CloudAiInfo_Serialize>("cloud_ai_info", undefined, options),
 	/**  Últimos usos da IA na nuvem (Configurações → Conta). */
@@ -579,6 +581,34 @@ export type CloudModels_Serialize = {
 	custom: string,
 	/**  Endereço da "Outra IA" (ex.: https://openrouter.ai/api/v1). */
 	custom_url: string,
+};
+
+/**
+ *  O que o app oferece, com ou sem conta: teste grátis, planos e o aviso do beta (tudo do servidor,
+ *  muda sem versão nova).
+ */
+export type CloudOffer = CloudOffer_Serialize | CloudOffer_Deserialize;
+
+/**
+ *  O que o app oferece, com ou sem conta: teste grátis, planos e o aviso do beta (tudo do servidor,
+ *  muda sem versão nova).
+ */
+export type CloudOffer_Deserialize = {
+	teste_dias: number,
+	teste_moedas: number,
+	aviso_beta: string,
+	planos: PlanForSale_Deserialize[],
+};
+
+/**
+ *  O que o app oferece, com ou sem conta: teste grátis, planos e o aviso do beta (tudo do servidor,
+ *  muda sem versão nova).
+ */
+export type CloudOffer_Serialize = {
+	teste_dias: number,
+	teste_moedas: number,
+	aviso_beta: string,
+	planos: PlanForSale_Serialize[],
 };
 
 export type CloudStatus = {
@@ -1133,6 +1163,37 @@ export type Phase = "focus" | "break";
 
 /**  Assinatura de quem está logado (lida do servidor: `my_plan`). */
 export type Plan = Plan_Serialize | Plan_Deserialize;
+
+/**  Plano à venda (preço e moedas do servidor). */
+export type PlanForSale = PlanForSale_Serialize | PlanForSale_Deserialize;
+
+/**  Plano à venda (preço e moedas do servidor). */
+export type PlanForSale_Deserialize = {
+	id: string,
+	nome: string,
+	preco_centavos: number,
+	/**  mensal | anual | fundador */
+	periodo: string,
+	moedas_mes: number,
+	/**  Só no fundador: vagas que dá para comprar agora. */
+	vagas?: number | null,
+	renova_como?: string | null,
+	renova_preco_centavos?: number | null,
+};
+
+/**  Plano à venda (preço e moedas do servidor). */
+export type PlanForSale_Serialize = {
+	id: string,
+	nome: string,
+	preco_centavos: number,
+	/**  mensal | anual | fundador */
+	periodo: string,
+	moedas_mes: number,
+	/**  Só no fundador: vagas que dá para comprar agora. */
+	vagas: number | null,
+	renova_como: string | null,
+	renova_preco_centavos: number | null,
+};
 
 /**  Uma matéria proposta (ainda não salva): o usuário revisa antes de aplicar. */
 export type PlanSubject = {

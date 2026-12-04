@@ -168,6 +168,39 @@ pub async fn handle_available(token: Option<&str>, handle: &str) -> AppResult<bo
     Ok(serde_json::from_str::<Option<bool>>(&text)?.unwrap_or(false))
 }
 
+/// Plano à venda (preço e moedas do servidor).
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct PlanForSale {
+    pub id: String,
+    pub nome: String,
+    pub preco_centavos: i32,
+    /// mensal | anual | fundador
+    pub periodo: String,
+    pub moedas_mes: i32,
+    /// Só no fundador: vagas que dá para comprar agora.
+    #[serde(default)]
+    pub vagas: Option<i32>,
+    #[serde(default)]
+    pub renova_como: Option<String>,
+    #[serde(default)]
+    pub renova_preco_centavos: Option<i32>,
+}
+
+/// O que o app oferece, com ou sem conta: teste grátis, planos e o aviso do beta (tudo do servidor,
+/// muda sem versão nova).
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct CloudOffer {
+    pub teste_dias: i32,
+    pub teste_moedas: i32,
+    pub aviso_beta: String,
+    pub planos: Vec<PlanForSale>,
+}
+
+pub async fn offer(token: Option<&str>) -> AppResult<CloudOffer> {
+    let text = public_rpc(token, "public_offer", json!({})).await?;
+    Ok(serde_json::from_str(&text)?)
+}
+
 /// Conta que a pessoa viu o aviso (uma vez por conta, ou por aparelho sem conta).
 pub async fn announcement_seen(token: Option<&str>, id: &str, device: &str) -> AppResult<()> {
     public_rpc(token, "announcement_seen", json!({ "p_id": id, "p_device": device })).await.map(|_| ())

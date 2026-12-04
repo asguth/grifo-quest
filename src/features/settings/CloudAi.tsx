@@ -7,6 +7,7 @@ import { commands, type CloudAiInfo_Serialize as CloudAiInfo, type CloudLevel } 
 import { formatCoins, LEVELS, parseLevel } from "@/lib/cloudAi";
 import type { Account } from "@/lib/access";
 import { openLegal } from "@/lib/legal";
+import { trialLabel, useOffer } from "@/lib/plans";
 import { getPref, setPref } from "@/lib/prefs";
 import { warn } from "@/lib/utils";
 import { requestSettingsTab } from "./tabRequest";
@@ -18,6 +19,7 @@ import { requestSettingsTab } from "./tabRequest";
  */
 export function CloudAiCard({ account }: { account: Account }) {
   const [info, setInfo] = useState<CloudAiInfo | null>(null);
+  const offer = useOffer();
   const [level, setLevel] = useState<CloudLevel>("economico");
   useEffect(() => {
     commands.cloudAiInfo().then(setInfo, (e) => warn("preços da nuvem", e));
@@ -51,7 +53,7 @@ export function CloudAiCard({ account }: { account: Account }) {
       </p>
       {!account.cloud && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-secondary/60 p-3 text-sm">
-          <span>Toda conta nova ganha 7 dias grátis com 1.500 moedas. Depois, é parte da assinatura.</span>
+          <span>{offer ? `Toda conta pode ativar ${trialLabel(offer)}. Depois, é parte da assinatura.` : "Toda conta pode ativar um teste grátis. Depois, é parte da assinatura."}</span>
           <Button size="sm" onClick={openAccount}>
             Ver planos
           </Button>

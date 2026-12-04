@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useEffect, useState } from "react";
-import { Crown, Loader2, ShieldCheck } from "lucide-react";
+import { useState } from "react";
+import { Crown, FlaskConical, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { openLink } from "@/components/ExternalLink";
 import { toast, toastError } from "@/components/toast";
 import { Button } from "@/components/ui/button";
@@ -9,20 +9,32 @@ import type { Plan } from "@/lib/bindings";
 import { formatCoins } from "@/lib/cloudAi";
 import { formatDate } from "@/lib/format";
 import { useWindowFocus } from "@/lib/hooks";
-import { CANCEL_REASONS, cancelSubscription, planNote, plansForSale, priceLabel, startCheckout, type PlanForSale } from "@/lib/plans";
-import { cn, warn } from "@/lib/utils";
+import { CANCEL_REASONS, cancelSubscription, planNote, priceLabel, startCheckout, trialDays, useOffer } from "@/lib/plans";
+import { requireSignIn } from "@/lib/signin";
+import { startTrial } from "./TrialOffer";
+import { cn } from "@/lib/utils";
+
+/** Aviso do beta (texto do servidor: muda sem versão nova). */
+export function BetaNotice({ className }: { className?: string }) {
+  const offer = useOffer();
+  if (!offer?.aviso_beta) return null;
+  return (
+    <p className={cn("flex items-start gap-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 px-3 py-2.5 text-xs text-muted-foreground", className)}>
+      <FlaskConical className="mt-0.5 size-4 shrink-0 text-primary" />
+      <span>{offer.aviso_beta}</span>
+    </p>
+  );
+}
 
 /**
- * Planos à venda (preço e vagas do servidor). "Assinar" abre o pagamento do Mercado Pago no navegador;
- * quando a pessoa volta para o app, `onChanged` reconfere o plano.
+ * Teste grátis + planos à venda (números do servidor, também sem conta). Sem conta, os botões abrem o
+ * login antes. "Assinar" abre o pagamento do Mercado Pago no navegador; quando a pessoa volta para o
+ * app, `onChanged` reconfere o plano.
  */
-export function PlanCards({ onChanged, highlight }: { onChanged: () => void; highlight?: string | null }) {
-  const [plans, setPlans] = useState<PlanForSale[] | null>(null);
+export function PlanCards({ onChanged, highlight, signedIn = true, showTrial = false }: { onChanged: () => void; highlight?: string | null; signedIn?: boolean; showTrial?: boolean }) {
+  const offer = useOffer();
   const [busy, setBusy] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
-  useEffect(() => {
-    plansForSale().then(setPlans, (e) => (setPlans([]), warn("planos à venda", e)));
-  }, []);
   // voltou do navegador depois de pagar: o webhook já pode ter ativado
   useWindowFocus((focused) => {
     if (focused && waiting) {
@@ -31,7 +43,16 @@ export function PlanCards({ onChanged, highlight }: { onChanged: () => void; hig
     }
   });
 
+  /** Sem conta: abre o login; devolve se pode seguir. */
+  async function account(reason: string): Promise<boolean> {
+    if (signedIn) return true;
+    const ok = await requireSignIn(reason);
+    if (ok) onChanged();
+    return ok;
+  }
+
   async function buy(id: string) {
+    if (!(await account("Entre ou crie sua conta para assinar."))) return;
     setBusy(id);
     try {
       const { url } = await startCheckout(id);
@@ -45,11 +66,38 @@ export function PlanCards({ onChanged, highlight }: { onChanged: () => void; hig
     }
   }
 
-  if (!plans) return <Loader2 className="size-5 animate-spin text-muted-foreground" />;
-  if (plans.length === 0) return null;
+  async function trial() {
+    if (!(await account("Crie sua conta (ou entre) para ativar o teste grátis."))) return;
+    setBusy("trial");
+    try {
+      if (await startTrial()) onChanged();
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (!offer) return <Loader2 className="size-5 animate-spin text-muted-foreground" />;
+  const plans = offer.planos;
+  if (plans.length === 0 && !showTrial) return null;
   return (
     <section className="space-y-3">
-      <div className="grid gap-3 @lg:grid-cols-3">
+      <BetaNotice />
+      <div className="grid gap-3 @lg:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">
+        {showTrial && (
+          <div className="flex flex-col gap-2 rounded-2xl border border-primary/50 bg-card p-5 shadow-soft">
+            <p className="flex items-center gap-2 font-semibold">
+              <Sparkles className="size-4 text-primary" /> Teste grátis
+            </p>
+            <p className="tabular text-xl font-semibold">{trialDays(offer)}</p>
+            <p className="text-sm text-muted-foreground">{formatCoins(offer.teste_moedas)} de IA na nuvem e backup dos estudos. Sem cartão.</p>
+            <p className="text-xs text-muted-foreground">Uma vez por conta. Não renova sozinho: no fim, você escolhe se assina.</p>
+            <Button className="mt-auto" disabled={!!busy} onClick={() => void trial()}>
+              {busy === "trial" && <Loader2 className="animate-spin" />} {signedIn ? "Ativar teste grátis" : "Começar grátis"}
+            </Button>
+          </div>
+        )}
         {plans.map((p) => {
           const founder = p.periodo === "fundador";
           return (
@@ -66,20 +114,22 @@ export function PlanCards({ onChanged, highlight }: { onChanged: () => void; hig
                 {p.nome}
               </p>
               <p className="tabular text-xl font-semibold">{priceLabel(p)}</p>
-              <p className="text-sm text-muted-foreground">{formatCoins(p.moedas_mes)} por mês de IA na nuvem, backup e comunidade.</p>
+              <p className="text-sm text-muted-foreground">{formatCoins(p.moedas_mes)} por mês de IA na nuvem e backup. A comunidade é grátis para todos.</p>
               <p className="text-xs text-muted-foreground">{planNote(p)}</p>
-              <Button className="mt-auto" disabled={!!busy} onClick={() => void buy(p.id)}>
+              <Button className="mt-auto" variant={showTrial ? "secondary" : "default"} disabled={!!busy} onClick={() => void buy(p.id)}>
                 {busy === p.id && <Loader2 className="animate-spin" />} Assinar
               </Button>
             </div>
           );
         })}
       </div>
-      <p className="flex items-start gap-2 text-xs text-muted-foreground">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
-        Garantia de 7 dias: se desistir em até 7 dias da compra, devolvemos o valor (direito de arrependimento). Peça em contato@grifoquest.com.br.
-        Pagamento pelo Mercado Pago; o Grifo Quest não vê os dados do seu cartão.
-      </p>
+      {plans.length > 0 && (
+        <p className="flex items-start gap-2 text-xs text-muted-foreground">
+          <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
+          Garantia de 7 dias: se desistir em até 7 dias da compra, devolvemos o valor (direito de arrependimento). Peça em contato@grifoquest.com.br.
+          Pagamento pelo Mercado Pago; o Grifo Quest não vê os dados do seu cartão.
+        </p>
+      )}
     </section>
   );
 }

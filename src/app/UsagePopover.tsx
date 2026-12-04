@@ -7,6 +7,7 @@ import { TrialOffer } from "@/features/settings/TrialOffer";
 import type { Account } from "@/lib/access";
 import { commands, type CoinUse } from "@/lib/bindings";
 import { formatCoins } from "@/lib/cloudAi";
+import { entryPlanLabel, useOffer } from "@/lib/plans";
 import { byTask, usageOf, type Usage } from "@/lib/usage";
 import { cn, warn } from "@/lib/utils";
 
@@ -34,6 +35,7 @@ export function UsageBar({ usage, big }: { usage: Usage; big?: boolean }) {
  */
 export function UsagePopover({ account, children, openAccount }: { account: Account; children: ReactNode; openAccount: () => void }) {
   const [open, setOpen] = useState(false);
+  const offer = useOffer();
   const [history, setHistory] = useState<CoinUse[] | null>(null);
   const usage = usageOf(account);
   useEffect(() => {
@@ -90,7 +92,7 @@ export function UsagePopover({ account, children, openAccount }: { account: Acco
               <TrialOffer compact onDone={() => setOpen(false)} />
             </div>
           ) : (
-            <p className="text-muted-foreground">Conta grátis: a comunidade é livre. A IA na nuvem e o backup vêm com o Escudeiro (R$ 19,90/mês).</p>
+            <p className="text-muted-foreground">Conta grátis: a comunidade é livre. A IA na nuvem e o backup vêm com {offer ? entryPlanLabel(offer) || "um plano" : "um plano"}.</p>
           )}
 
           <Button

@@ -18,7 +18,6 @@ import { getFlag, saveFlag } from "@/lib/prefs";
 import { useAccount } from "@/lib/access";
 import { acceptCurrentTerms } from "@/lib/terms";
 import { requireSignIn } from "@/lib/signin";
-import { openLegal } from "@/lib/legal";
 import { Segmented } from "@/components/Segmented";
 import { backupDate, CloudRestoreList } from "./CloudRestore";
 import { CancelPlan, PlanCards } from "./Plans";
@@ -26,7 +25,8 @@ import { needsRenewal, showPlans } from "@/lib/plans";
 import { breathe } from "@/lib/motion";
 import { cn, errorMessage, warn } from "@/lib/utils";
 import { completeSignup, detailsProblems, parseBirth, passwordOk } from "@/lib/signup";
-import { DetailsFields, EMPTY_DETAILS, PasswordInput, PasswordMeter, useHandleCheck, type DetailsDraft } from "./SignupFields";
+import { DetailsFields, EMPTY_DETAILS, PasswordInput, PasswordMeter, TermsCheckbox, useHandleCheck, type DetailsDraft } from "./SignupFields";
+import { BetaNotice } from "./Plans";
 
 /** Este build tem a nuvem? (a versão base responde que não e a aba Conta nem aparece) */
 export function useCloudAvailable(): boolean {
@@ -79,12 +79,12 @@ export function Account() {
             <p className="text-sm text-muted-foreground">
               Entre ou crie sua conta para usar a IA na nuvem, o backup e a comunidade. É opcional: sem conta, o app funciona igual no seu PC.
             </p>
-            <p className="text-xs text-muted-foreground">Conta nova ganha 7 dias grátis, sem cartão.</p>
+
           </div>
           <Button
             size="lg"
             onClick={() => {
-              void requireSignIn("Entre ou crie sua conta: o código chega no seu e-mail.").then((ok) => {
+              void requireSignIn("Entre ou crie sua conta do Grifo Quest.").then((ok) => {
                 if (ok) {
                   accountChanged();
                   void load().then(() => toast("Bem-vindo ao Grifo Quest Cloud!", "success"));
@@ -96,6 +96,7 @@ export function Account() {
           </Button>
         </div>
         <Perks />
+        <PlanCards signedIn={false} showTrial onChanged={reload} />
       </section>
     );
   }
@@ -144,7 +145,7 @@ export function Account() {
       </section>
 
       {plan && showPlans({ active: plan.active, trial: plan.trial ?? false, cancela_no_fim: plan.cancela_no_fim ?? false, current_period_end: plan.current_period_end ?? null }) && (
-        <PlanCards onChanged={reload} highlight={plan.renova_como && plan.pagamento_unico ? plan.renova_como : null} />
+        <PlanCards onChanged={reload} showTrial={plan.trial_disponivel} highlight={plan.renova_como && plan.pagamento_unico ? plan.renova_como : null} />
       )}
 
       {plan?.active && <CoinsCard coins={plan.saldo_moedas ?? 0} />}
@@ -336,8 +337,9 @@ function GoogleMark() {
 
 /**
  * Login e cadastro do Grifo Quest Cloud. `bare`: sem moldura nem mascote (popup e assistente).
- * Google ou e-mail e senha ("Criar conta" entra na hora, sem código no e-mail). Os dois pedem o
- * aceite dos termos, marcado uma vez no topo.
+ * Regras: "Entrar" (senha ou Google) não pede nada além da conta; quem tem termos antigos vê a faixa
+ * dos termos. "Criar conta" pede os dados, a idade e o aceite antes de criar. Conta nova pelo Google
+ * completa o cadastro (dados, idade e aceite) na tela "Complete seu cadastro", logo depois.
  */
 export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; bare?: boolean }) {
   const [mode, setMode] = useState<"entrar" | "criar">("entrar");
@@ -353,14 +355,15 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
   const problems = creating ? detailsProblems(details) : [];
   const mismatch = creating && confirm.length > 0 && confirm !== password;
   const ready =
-    agreed &&
     !!email.trim() &&
-    (creating ? passwordOk(password) && confirm === password && problems.length === 0 && handleState !== "taken" : password.length >= 1);
+    (creating ? agreed && passwordOk(password) && confirm === password && problems.length === 0 && handleState !== "taken" : password.length >= 1);
 
-  /** Depois de entrar: grava o aceite dos termos no servidor (se falhar, a faixa pede de novo). */
-  async function finish(s: AccountStatus) {
+  /** Depois de entrar. Conta criada aqui: grava o aceite dos termos (se falhar, a faixa pede de novo). */
+  async function finish(s: AccountStatus, accept: boolean) {
     forgetCloudAccess();
-    await acceptCurrentTerms().catch((e) => warn("aceitar os termos", e));
+    if (accept) {
+      await acceptCurrentTerms().catch((e) => warn("aceitar os termos", e));
+    }
     emit("terms");
     onDone(s);
   }
@@ -370,7 +373,7 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
     setBusy(true);
     setWaitingGoogle(true);
     try {
-      await finish(await commands.accountSignInGoogle());
+      await finish(await commands.accountSignInGoogle(), false);
     } catch (e) {
       toastError(e);
     } finally {
@@ -385,7 +388,7 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
       if (!creating) {
         const s = await commands.accountSignInPassword(email, password);
         setPassword("");
-        await finish(s);
+        await finish(s, false);
         return;
       }
       // confere o @ antes de criar a conta (senão a conta nasce e o @ falha depois)
@@ -402,7 +405,7 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
         // se falhar aqui, a tela "Complete seu cadastro" pede de novo
         await completeSignup({ handle: details.handle, phone: details.phone, birth, name: details.name }).catch((e) => warn("completar o cadastro", e));
       }
-      await finish(s);
+      await finish(s, true);
     } catch (e) {
       toastError(e);
     } finally {
@@ -433,22 +436,7 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
           if (ready && !busy) void submit();
         }}
       >
-        <label className="flex cursor-pointer items-start gap-2 rounded-xl bg-secondary/50 px-3 py-2.5 text-sm text-muted-foreground">
-          <input type="checkbox" className="mt-1 size-4 accent-[var(--primary)]" checked={agreed} disabled={busy} onChange={(e) => setAgreed(e.target.checked)} />
-          <span>
-            Tenho 18 anos ou mais, li e aceito os{" "}
-            <button type="button" className="text-primary hover:underline" onClick={() => openLegal("termos")}>
-              termos de uso
-            </button>{" "}
-            e a{" "}
-            <button type="button" className="text-primary hover:underline" onClick={() => openLegal("privacidade")}>
-              política de privacidade
-            </button>
-            .
-          </span>
-        </label>
-
-        <Button type="button" variant="secondary" size="lg" className="h-10 w-full" disabled={busy || !agreed} onClick={() => void google()}>
+        <Button type="button" variant="secondary" size="lg" className="h-10 w-full" disabled={busy} onClick={() => void google()}>
           {waitingGoogle ? <Loader2 className="animate-spin" /> : <GoogleMark />}
           {waitingGoogle ? "Termine no navegador…" : "Continuar com Google"}
         </Button>
@@ -466,6 +454,7 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
             ["criar", "Criar conta"],
           ]}
         />
+        {creating && <BetaNotice />}
         {creating && <DetailsFields value={details} onChange={setDetails} disabled={busy} handleState={handleState} />}
         <div className="space-y-1.5">
           <Label htmlFor="account-email">E-mail</Label>
@@ -483,17 +472,17 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
               <PasswordInput id="account-confirm" value={confirm} onChange={setConfirm} disabled={busy} autoComplete="new-password" invalid={mismatch} />
               {mismatch && <p className="text-xs text-destructive">As senhas não são iguais.</p>}
             </div>
+            <TermsCheckbox checked={agreed} onChange={setAgreed} disabled={busy} />
           </>
         )}
         <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || !ready}>
           {busy && !waitingGoogle ? <Loader2 className="animate-spin" /> : creating ? <UserPlus /> : <LogIn />}
           {creating ? "Criar conta" : "Entrar"}
         </Button>
-        {!agreed ? (
-          <p className="text-center text-xs text-muted-foreground">Marque o aceite dos termos (no topo) para continuar.</p>
-        ) : (
-          creating && problems.length > 0 && <p className="text-center text-xs text-muted-foreground">{problems[0]}</p>
+        {creating && (problems.length > 0 || !agreed) && (
+          <p className="text-center text-xs text-muted-foreground">{problems[0] ?? "Marque a idade e o aceite dos termos para criar a conta."}</p>
         )}
+        <p className="text-center text-xs text-muted-foreground">Com o Google, conta nova completa o cadastro logo depois de entrar.</p>
       </form>
       {!bare && <Perks />}
     </section>

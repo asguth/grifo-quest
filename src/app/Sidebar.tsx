@@ -12,6 +12,7 @@ import { getFlag, saveFlag } from "@/lib/prefs";
 import { clock, timerFraction, timerLabel, timerSeconds, useTimer } from "@/lib/timer";
 import { sfx } from "@/lib/sound";
 import { usageOf } from "@/lib/usage";
+import { trialDays, useOffer } from "@/lib/plans";
 import { UsageBar, UsagePopover } from "./UsagePopover";
 import { cn, warn } from "@/lib/utils";
 import { badgeOf, visibleSlots, type Navigate, type SlotId } from "./nav";
@@ -192,6 +193,7 @@ export function Sidebar({ slot, go, account }: { slot: SlotId; go: Navigate; acc
 
 /** Quem está logado: nome, foto e plano. Leva à Configurações → Conta. */
 function AccountChip({ account, collapsed, go }: { account: Account; collapsed: boolean; go: Navigate }) {
+  const offer = useOffer();
   if (!account.available) return null;
   const tier = tierOf(account.plan);
   const openAccount = () => {
@@ -219,7 +221,7 @@ function AccountChip({ account, collapsed, go }: { account: Account; collapsed: 
               </span>
               {usage && <span className="tabular shrink-0 text-muted-foreground">{usage.pct}%</span>}
             </span>
-            {usage ? <UsageBar usage={usage} /> : account.trialAvailable && <span className="block text-[11px] text-primary">Ativar 7 dias grátis</span>}
+            {usage ? <UsageBar usage={usage} /> : account.trialAvailable && <span className="block text-[11px] text-primary">Ativar {offer ? trialDays(offer) : "teste grátis"}</span>}
           </span>
         )}
       </button>

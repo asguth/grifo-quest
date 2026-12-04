@@ -1,22 +1,69 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Planos à venda e assinatura: preços e vagas vêm do servidor (`rpc/plans_for_sale`); assinar e
-// cancelar passam pelas Edge Functions `checkout` e `cancel`. O app só mostra.
+// Planos à venda e assinatura: teste grátis, preços, vagas e o aviso do beta vêm do servidor
+// (`rpc/public_offer`, também sem conta); assinar e cancelar passam pelas Edge Functions `checkout` e
+// `cancel`. O app só mostra.
 
-import { callFunction, rest } from "@/lib/cloud";
+import { useEffect, useState } from "react";
+import { commands, type CloudOffer_Serialize as CloudOffer, type PlanForSale_Serialize as Plan } from "@/lib/bindings";
+import { callFunction } from "@/lib/cloud";
+import { formatCoins } from "@/lib/cloudAi";
+import { warn } from "@/lib/utils";
 
-export type PlanForSale = {
-  id: string;
-  nome: string;
-  preco_centavos: number;
-  periodo: "mensal" | "anual" | "fundador";
-  moedas_mes: number;
-  /** Só no fundador: vagas que dá para comprar agora. */
-  vagas: number | null;
-  renova_como: string | null;
-  renova_preco_centavos: number | null;
-};
+export type PlanForSale = Plan;
+export type { CloudOffer };
 
-export const plansForSale = () => rest<PlanForSale[]>("rpc/plans_for_sale", { method: "POST", body: {} });
+let offerCache: { at: number; p: Promise<CloudOffer> } | null = null;
+
+/** Oferta do servidor (guardada 10 min; `fresh` busca de novo, ex.: depois de entrar). */
+export function loadOffer(fresh = false): Promise<CloudOffer> {
+  if (!fresh && offerCache && Date.now() - offerCache.at < 10 * 60_000) return offerCache.p;
+  const p = commands.cloudOffer();
+  offerCache = { at: Date.now(), p };
+  p.catch(() => {
+    offerCache = null;
+  });
+  return p;
+}
+
+/** Oferta para a tela (null enquanto carrega ou sem nuvem). */
+export function useOffer(): CloudOffer | null {
+  const [offer, setOffer] = useState<CloudOffer | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadOffer().then(
+      (o) => {
+        if (live) setOffer(o);
+      },
+      (e) => warn("ler a oferta da nuvem", e),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  return offer;
+}
+
+/** "7 dias grátis" */
+export function trialDays(o: Pick<CloudOffer, "teste_dias">): string {
+  return o.teste_dias === 1 ? "1 dia grátis" : `${o.teste_dias} dias grátis`;
+}
+
+/** "7 dias grátis com 1.500 moedas" */
+export function trialLabel(o: Pick<CloudOffer, "teste_dias" | "teste_moedas">): string {
+  return `${trialDays(o)} com ${formatCoins(o.teste_moedas)}`;
+}
+
+/** Plano de entrada (o mensal mais barato), para "depois, R$ 19,90/mês". */
+export function entryPlan(o: Pick<CloudOffer, "planos">): PlanForSale | null {
+  const mensal = o.planos.filter((p) => p.periodo === "mensal");
+  return (mensal.length ? mensal : o.planos).slice().sort((a, b) => a.preco_centavos - b.preco_centavos)[0] ?? null;
+}
+
+/** "Escudeiro do Grifo (R$ 19,90/mês)" ou "" sem plano à venda. */
+export function entryPlanLabel(o: Pick<CloudOffer, "planos">): string {
+  const p = entryPlan(o);
+  return p ? `${p.nome} (${priceLabel(p)})` : "";
+}
 
 export const startCheckout = (planId: string) => callFunction<{ url: string }>("checkout", { plan_id: planId });
 

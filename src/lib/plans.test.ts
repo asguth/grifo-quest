@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from "vitest";
-import { needsRenewal, planNote, priceLabel, showPlans, type PlanForSale } from "./plans";
+import { entryPlan, entryPlanLabel, needsRenewal, planNote, priceLabel, showPlans, trialDays, trialLabel, type PlanForSale } from "./plans";
 
 const base: PlanForSale = { id: "x", nome: "x", preco_centavos: 1990, periodo: "mensal", moedas_mes: 8000, vagas: null, renova_como: null, renova_preco_centavos: null };
 
@@ -30,5 +30,17 @@ describe("planos", () => {
     expect(needsRenewal({ ...paid, current_period_end: end(10) }, now)).toBe(true);
     expect(needsRenewal({ ...paid, current_period_end: end(10), pagamento_unico: false }, now)).toBe(false);
     expect(needsRenewal({ ...paid, current_period_end: end(10), cancela_no_fim: true }, now)).toBe(false);
+  });
+});
+
+describe("oferta do servidor", () => {
+  const offer = { teste_dias: 7, teste_moedas: 1500, aviso_beta: "beta", planos: [{ ...base, nome: "Escudeiro do Grifo" }, { ...base, id: "anual", periodo: "anual", preco_centavos: 14900 }] };
+  it("textos do teste e do plano de entrada", () => {
+    expect(trialDays(offer)).toBe("7 dias grátis");
+    expect(trialDays({ teste_dias: 1 })).toBe("1 dia grátis");
+    expect(trialLabel(offer)).toMatch(/^7 dias grátis com 1\.500 moedas/);
+    expect(entryPlan(offer)?.periodo).toBe("mensal");
+    expect(entryPlanLabel(offer)).toBe("Escudeiro do Grifo (R$ 19,90/mês)");
+    expect(entryPlanLabel({ planos: [] })).toBe("");
   });
 });

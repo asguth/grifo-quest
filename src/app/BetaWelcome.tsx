@@ -4,6 +4,7 @@ import { Dialog } from "radix-ui";
 import { X } from "lucide-react";
 import { Mascot } from "@/components/Mascot";
 import { TrialOffer } from "@/features/settings/TrialOffer";
+import { BetaNotice } from "@/features/settings/Plans";
 import { useAccount } from "@/lib/access";
 import { getPref, setPref } from "@/lib/prefs";
 import { warn } from "@/lib/utils";
@@ -50,6 +51,7 @@ export function BetaWelcome() {
               <Dialog.Description className="text-sm text-muted-foreground">Sua conta já está pronta. Veja o que ela libera:</Dialog.Description>
             </div>
           </div>
+          <BetaNotice className="mb-4" />
           <TrialOffer onDone={close} onLater={close} />
           <Dialog.Close aria-label="Fechar" className="absolute top-4 right-4 grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground">
             <X className="size-4" />

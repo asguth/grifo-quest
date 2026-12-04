@@ -7,6 +7,7 @@ import { AtSign, Check, Circle, Eye, EyeOff, Loader2, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { commands } from "@/lib/bindings";
+import { openLegal } from "@/lib/legal";
 import { formatBirth, formatPhone, handleOk, MIN_AGE, normalizeHandle, passwordRules, passwordStrength, STRENGTH_LABEL } from "@/lib/signup";
 import { cn, warn } from "@/lib/utils";
 
@@ -77,6 +78,26 @@ export function PasswordMeter({ password }: { password: string }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+/** "Tenho 18 anos ou mais, li e aceito os termos e a privacidade" (cadastro e "Complete seu cadastro"). */
+export function TermsCheckbox({ checked, onChange, disabled }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <label className="flex cursor-pointer items-start gap-2 rounded-xl bg-secondary/50 px-3 py-2.5 text-sm text-muted-foreground">
+      <input type="checkbox" className="mt-1 size-4 accent-[var(--primary)]" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        Tenho 18 anos ou mais, li e aceito os{" "}
+        <button type="button" className="text-primary hover:underline" onClick={() => openLegal("termos")}>
+          termos de uso
+        </button>{" "}
+        e a{" "}
+        <button type="button" className="text-primary hover:underline" onClick={() => openLegal("privacidade")}>
+          política de privacidade
+        </button>
+        .
+      </span>
+    </label>
   );
 }
 

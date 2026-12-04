@@ -112,6 +112,14 @@ pub async fn handle_available(state: State<'_, AccountState>, handle: String) ->
     account::handle_available(token.as_deref(), &handle).await
 }
 
+/// Teste grátis, planos e aviso do beta (funciona sem conta).
+#[tauri::command]
+#[specta::specta]
+pub async fn cloud_offer(state: State<'_, AccountState>) -> AppResult<account::CloudOffer> {
+    let token = state.access().await.ok().map(|a| a.token);
+    account::offer(token.as_deref()).await
+}
+
 /// Conta que este aparelho (ou esta conta) viu o aviso. Erro de rede não importa.
 #[tauri::command]
 #[specta::specta]
