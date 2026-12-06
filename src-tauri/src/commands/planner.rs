@@ -7,7 +7,7 @@ use sqlx::SqlitePool;
 use tauri::{AppHandle, Manager, State};
 use tauri_specta::Event;
 
-use crate::ai::{self, Task};
+use crate::ai::{self, Job, Task};
 use crate::claude;
 use crate::db::subjects::{self as repo, SubjectInput};
 use crate::domain::edital::{self, PlanSubject};
@@ -150,7 +150,7 @@ pub async fn plan_from_edital(app: AppHandle, pool: State<'_, SqlitePool>, text:
         // Fatia ilegível: tenta mais uma vez antes de pular (pular fazia matérias inteiras sumirem).
         let mut answer = None;
         for attempt in 0..2 {
-            let (raw, _) = ai::complete(&app, &cfg, Task::Text, EDITAL_SYSTEM, &user, true).await?;
+            let (raw, _) = ai::complete(&app, &cfg, Task::Text(Job::Materias), EDITAL_SYSTEM, &user, true).await?;
             match ai::parse_object::<ChunkAnswer>(&raw, "Trecho do edital") {
                 Ok(a) => {
                     answer = Some(a);

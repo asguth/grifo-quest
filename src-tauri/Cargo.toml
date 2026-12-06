@@ -1,9 +1,9 @@
 [package]
 name = "grifo-quest"
-version = "0.6.1"
+version = "0.7.0-beta.1"
 description = "Monitor de estudos para concursos"
 authors = ["Alberto Guth"]
-license-file = "../LICENSE"
+license = "AGPL-3.0-only"
 edition = "2024"
 
 [lib]
@@ -19,7 +19,7 @@ tauri-plugin-global-shortcut = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-notification = "2"
-tokio = { workspace = true, features = ["time", "process", "io-util", "sync"] }
+tokio = { workspace = true, features = ["time", "process", "io-util", "sync", "net"] }
 tauri-plugin-opener = "2"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
 feed-rs = "3"
@@ -39,3 +39,6 @@ cpal = "0.18"
 tauri-plugin-updater = "2"
 keyring = { version = "3", features = ["windows-native"] }
 unicode-normalization = "0.1"
+uuid = { version = "1", features = ["v4"] }
+sha2 = "0.10"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }

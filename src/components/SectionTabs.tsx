@@ -7,8 +7,10 @@ import { cn } from "@/lib/utils";
 
 export type SectionTab<T extends string> = { id: T; label: string; icon: LucideIcon; badge?: number };
 
-/** Largura que uma aba com ícone + texto precisa, em média (px). Abaixo disso, as inativas viram só ícone. */
-const TAB_WITH_LABEL = 128;
+/** Largura que uma aba com ícone + texto precisa (px): texto (~7,5 px por letra em 14 px) + ícone,
+ *  folga e padding. Antes era 128 fixo por aba: a Config (7 abas de nome curto, 880 px) virava só ícone
+ *  até em tela larga. */
+const tabWidth = (label: string) => label.length * 7.5 + 64;
 
 /**
  * Abas de seção de uma tela (Estudo, Mundo, Config): grandes, com ícone, um destaque que desliza até
@@ -20,7 +22,7 @@ export function SectionTabs<T extends string>({ label, value, onChange, tabs }: 
   // um layoutId por barra: duas barras na tela não trocam o destaque entre si
   const pill = useId();
   const [ref, width] = useWidth<HTMLDivElement>();
-  const compact = width > 0 && width < tabs.length * TAB_WITH_LABEL;
+  const compact = width > 0 && width < tabs.reduce((n, t) => n + tabWidth(t.label) + (t.badge ? 24 : 0), 0);
   return (
     <div
       ref={ref}

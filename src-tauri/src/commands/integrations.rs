@@ -166,7 +166,8 @@ pub async fn gpu_info() -> GpuInfo {
 }
 
 /// Assistente inicial: ajusta a IA à placa de vídeo. Com placa, os três papéis usam o modelo que
-/// cabe na VRAM; sem placa, as rotas vão para o Claude (o Ollama nem é oferecido).
+/// cabe na VRAM; sem placa, as rotas ficam no Automático (Claude/ChatGPT da pessoa, senão a nuvem do
+/// Grifo para quem tem plano), inclusive a Sala de aula.
 #[tauri::command]
 #[specta::specta]
 pub async fn apply_hardware_defaults(pool: State<'_, SqlitePool>) -> AppResult<GpuInfo> {
@@ -179,8 +180,8 @@ pub async fn apply_hardware_defaults(pool: State<'_, SqlitePool>) -> AppResult<G
             cfg.task_model.clone_from(model);
         }
         None => {
-            cfg.material_route = Route::Claude;
-            cfg.evaluator = Route::Claude;
+            cfg.material_route = Route::Auto;
+            cfg.evaluator = Route::Auto;
         }
     }
     settings::save(&pool, &cfg).await?;
@@ -275,6 +276,8 @@ pub async fn test_ollama(pool: State<'_, SqlitePool>) -> AppResult<String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn install_claude(app: AppHandle, pool: State<'_, SqlitePool>) -> AppResult<()> {
+    // o Automático reconfere o que está conectado
+    crate::ai::forget_available();
     let mut cmd = sys::hidden_command("powershell");
     cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "irm https://claude.ai/install.ps1 | iex"]);
     progress(&app, "claude", "Baixando o Claude Code (instalador oficial)…", None);
@@ -310,6 +313,8 @@ async fn narrate_links(app: AppHandle, target: &'static str, pipe: Option<Pipe>)
 #[tauri::command]
 #[specta::specta]
 pub async fn claude_login(app: AppHandle, pool: State<'_, SqlitePool>) -> AppResult<String> {
+    // o Automático reconfere o que está conectado
+    crate::ai::forget_available();
     let cli = settings::load::<AppConfig>(&pool).await?.claude_cli;
     let mut cmd = claude::command(&cli);
     cmd.args(["auth", "login", "--claudeai"]).stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -339,6 +344,8 @@ pub async fn claude_login(app: AppHandle, pool: State<'_, SqlitePool>) -> AppRes
 #[tauri::command]
 #[specta::specta]
 pub async fn claude_login_terminal(pool: State<'_, SqlitePool>) -> AppResult<()> {
+    // o Automático reconfere o que está conectado
+    crate::ai::forget_available();
     let cli = settings::load::<AppConfig>(&pool).await?.claude_cli;
     std::process::Command::new("cmd")
         .args(["/C", "start", "Claude Code - login", "cmd", "/K", &cli, "auth", "login"])
@@ -350,6 +357,8 @@ pub async fn claude_login_terminal(pool: State<'_, SqlitePool>) -> AppResult<()>
 #[tauri::command]
 #[specta::specta]
 pub async fn claude_logout(pool: State<'_, SqlitePool>) -> AppResult<()> {
+    // o Automático reconfere o que está conectado
+    crate::ai::forget_available();
     let cli = settings::load::<AppConfig>(&pool).await?.claude_cli;
     claude::command(&cli).args(["auth", "logout"]).output().await?;
     Ok(())
@@ -379,6 +388,8 @@ async fn adopt(pool: &SqlitePool, to: Route, dead: impl Fn(Route) -> bool) -> Ap
 #[tauri::command]
 #[specta::specta]
 pub async fn install_chatgpt(app: AppHandle) -> AppResult<()> {
+    // o Automático reconfere o que está conectado
+    crate::ai::forget_available();
     codex::install(&app).await
 }
 
@@ -386,6 +397,8 @@ pub async fn install_chatgpt(app: AppHandle) -> AppResult<()> {
 #[tauri::command]
 #[specta::specta]
 pub async fn chatgpt_login(app: AppHandle, pool: State<'_, SqlitePool>) -> AppResult<String> {
+    // o Automático reconfere o que está conectado
+    crate::ai::forget_available();
     progress(&app, "chatgpt", "Abrindo a página de login no navegador…", None);
     codex::login(&app).await?;
     let cli = settings::load::<AppConfig>(&pool).await?.claude_cli;
@@ -398,6 +411,8 @@ pub async fn chatgpt_login(app: AppHandle, pool: State<'_, SqlitePool>) -> AppRe
 #[tauri::command]
 #[specta::specta]
 pub async fn chatgpt_logout(app: AppHandle) -> AppResult<()> {
+    // o Automático reconfere o que está conectado
+    crate::ai::forget_available();
     codex::logout(&app).await
 }
 

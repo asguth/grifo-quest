@@ -29,6 +29,7 @@ import {
 } from "./api";
 import { DailyQuestionCard } from "./Feed";
 import { Box, CommunityPhoto, PersonLink, PhotoButton, ReportButton, useAction, useLoad, type Open } from "./ui";
+import { confirmAction } from "@/components/ConfirmDialog";
 
 type Section = "forum" | "membros";
 
@@ -124,9 +125,9 @@ export function CommunityView({ id, me, open, back }: { id: string; me: string; 
                 className="text-destructive"
                 disabled={busy}
                 onClick={() => {
-                  if (window.confirm(`Apagar a comunidade "${info.name}" com todo o conteúdo? Não dá para desfazer.`)) {
-                    void act(() => deleteCommunity(id), "Comunidade apagada").then((ok) => ok && back());
-                  }
+                  void confirmAction(`Apagar a comunidade "${info.name}" com todo o conteúdo? Não dá para desfazer.`).then((yes) => {
+                    if (yes) void act(() => deleteCommunity(id), "Comunidade apagada").then((ok) => ok && back());
+                  });
                 }}
               >
                 <Trash2 /> Apagar
@@ -256,10 +257,10 @@ function EditCommunity({ c, onDone }: { c: Community; onDone: (saved: boolean) =
 }
 
 const ROLE_LABEL: Record<Member["role"], string> = { owner: "Dono", mod: "Moderador", member: "Membro" };
-/** Anel da foto: vermelho = dono, azul = moderador. */
+/** Anel da foto: destaque do tema = dono, cor de sucesso = moderador (cores do tema, sem gradiente). */
 const ROLE_RING: Record<Member["role"], string> = {
-  owner: "bg-gradient-to-br from-red-500 via-rose-500 to-orange-400",
-  mod: "bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-500",
+  owner: "bg-primary",
+  mod: "bg-accent",
   member: "bg-border",
 };
 

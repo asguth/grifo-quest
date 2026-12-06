@@ -17,6 +17,14 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode};
 
 use crate::error::AppResult;
 
+/// Migrações embutidas no app. A mais nova é a "versão do esquema" que o backup leva junto.
+pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
+
+/// Versão do esquema que este app conhece (a migração mais nova).
+pub fn schema_version() -> i64 {
+    MIGRATOR.iter().map(|m| m.version).max().unwrap_or(0)
+}
+
 pub async fn open(path: &Path) -> AppResult<SqlitePool> {
     let options = SqliteConnectOptions::new()
         .filename(path)
@@ -25,7 +33,7 @@ pub async fn open(path: &Path) -> AppResult<SqlitePool> {
         // WAL deixa o servidor MCP (fase 4) ler enquanto o app escreve.
         .journal_mode(SqliteJournalMode::Wal);
     let pool = SqlitePool::connect_with(options).await?;
-    sqlx::migrate!("./migrations").run(&pool).await?;
+    MIGRATOR.run(&pool).await?;
     Ok(pool)
 }
 

@@ -11,7 +11,7 @@ use tauri_plugin_opener::OpenerExt;
 use tauri_specta::Event;
 use tokio::sync::Notify;
 
-use crate::ai::{self, Provider, Route, Task};
+use crate::ai::{self, Job, Provider, Route, Task};
 use crate::claude;
 use crate::db::classes;
 use crate::db::materials::{self, Material};
@@ -137,14 +137,24 @@ pub async fn generate(app: &AppHandle, pool: &SqlitePool, jobs: &GrifoJobs, topi
     }
 }
 
+/// Tarefa cobrada pela nuvem do Grifo para cada material rápido.
+fn job_of(kind: MaterialKind) -> Job {
+    match kind {
+        MaterialKind::Questoes => Job::Questoes,
+        MaterialKind::Flashcards => Job::Flashcards,
+        MaterialKind::Resumo | MaterialKind::Mnemonico | MaterialKind::Pegadinhas => Job::Resumo,
+    }
+}
+
 async fn generate_quick(app: &AppHandle, pool: &SqlitePool, topic_id: i32, kind: MaterialKind) -> AppResult<Generated> {
     let cfg: AppConfig = settings::load(pool).await?;
     let topic = materials::topic_for_prompt(pool, topic_id).await?;
     let (system, user) = grifo::quick_prompt(app, kind, Output::Markdown, &topic)?;
 
-    let who = ai::provider_for(&cfg, Task::Text).await.label();
+    let task = Task::Text(job_of(kind));
+    let who = ai::provider_for(app, &cfg, task).await.label();
     let _ = GrifoEvent { topic_id, text: format!("Escrevendo com {who}…") }.emit(app);
-    let (text, provider) = ai::complete(app, &cfg, Task::Text, &system, &user, false).await?;
+    let (text, provider) = ai::complete(app, &cfg, task, &system, &user, false).await?;
     let text = clean_markdown(&text);
     if text.is_empty() {
         return Err(AppError::Invalid("A IA devolveu um texto vazio".into()));

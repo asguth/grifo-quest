@@ -10,5 +10,6 @@ describe("comunidade", () => {
   it("busca não injeta filtro do PostgREST", () => {
     expect(searchTerm("trt,or=(id.eq.1)")).not.toMatch(/[,()]/);
     expect(searchTerm("  direito  ")).toBe("direito");
+    expect(searchTerm("@teste")).toBe("teste");
   });
 });

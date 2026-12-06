@@ -1,10 +1,10 @@
 import { emit } from "@/lib/bus";
 
 /** Abas da Config. */
-export type SettingsTab = "conta" | "integracoes" | "aparencia" | "pomodoro" | "concursos" | "ia" | "sistema";
+export type SettingsTab = "conta" | "aparencia" | "pomodoro" | "ia" | "sistema";
 
 // Fora do componente: o menu pede uma aba antes de a tela da Config (lazy) montar.
-let lastTab: SettingsTab = "integracoes";
+let lastTab: SettingsTab = "ia";
 
 export const getSettingsTab = (): SettingsTab => lastTab;
 

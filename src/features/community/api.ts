@@ -74,7 +74,8 @@ const MINI = "id,handle,display_name,avatar,photo_url,badge";
 const one = <T,>(rows: T[]): T | null => rows[0] ?? null;
 const enc = encodeURIComponent;
 /** Busca livre sem quebrar a sintaxe de filtro do PostgREST (vírgula, parênteses, curingas). */
-export const searchTerm = (q: string) => q.replace(/[,()*%\\:"']/g, " ").trim();
+// o @ é só como a gente escreve o nome de usuário; no banco ele não existe
+export const searchTerm = (q: string) => q.replace(/[,()*%\\:"'@]/g, " ").trim();
 const RETURN = "return=representation";
 
 // ---- perfis -------------------------------------------------------------------------------

@@ -12,7 +12,7 @@ use tauri_specta::Event;
 
 use std::collections::HashMap;
 
-use crate::ai::{self, Provider, Task};
+use crate::ai::{self, Job, Provider, Task};
 use crate::db::{self, classes::{self, ClassReport, TopicMaterial, TopicRef}};
 use crate::domain::classroom::{self, Evaluation, Student};
 use crate::domain::text::{head, tail};
@@ -100,7 +100,7 @@ pub async fn prepare_class(app: AppHandle, pool: State<'_, SqlitePool>, topic_id
             .ok_or_else(|| AppError::Invalid("Tópico não encontrado".into()))?;
     let cfg: AppConfig = settings::load(&pool).await?;
     let user = format!("Matéria: {subject}\nTópico: {topic}");
-    let (text, _) = ai::complete(&app, &cfg, Task::Text, OUTLINE_SYSTEM, &user, false).await?;
+    let (text, _) = ai::complete(&app, &cfg, Task::Text(Job::Resumo), OUTLINE_SYSTEM, &user, false).await?;
     let text = text.trim();
     if text.is_empty() {
         return Err(AppError::Invalid("A IA não devolveu o roteiro. Tente de novo.".into()));
@@ -154,7 +154,7 @@ pub async fn send_explanation(
     let turn = lines.iter().filter(|l| l.role == Speaker::Student).count();
     let last = lines.iter().rev().find_map(|l| l.student);
 
-    let question = if ai::provider_for(&cfg, Task::Evaluator).await == Provider::Ollama {
+    let question = if ai::provider_for(&app, &cfg, Task::Evaluator).await == Provider::Ollama {
         let evaluation = evaluate(&app, &cfg, &row.reference_text, &teacher).await?;
         let _ = ClassEvent::Board { class_id, evaluation: evaluation.clone() }.emit(&app);
         let (student, gap) = classroom::next_turn(&evaluation, last, turn);

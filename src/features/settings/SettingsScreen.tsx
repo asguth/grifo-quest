@@ -1,7 +1,7 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
-import { Bot, Check, Cloud, Cog, DatabaseBackup, FolderOpen, Newspaper, Paintbrush, Plug, RotateCcw, Save, Timer, Trash2 } from "lucide-react";
+import { Bot, Check, Cloud, Cog, DatabaseBackup, FolderOpen, Paintbrush, RotateCcw, Save, Timer, Trash2 } from "lucide-react";
 import { SectionTabs } from "@/components/SectionTabs";
 import { NativeSelect } from "@/components/fields";
 import { Segmented } from "@/components/Segmented";
@@ -14,13 +14,15 @@ import {
   commands,
   type AppConfig_Serialize as AppConfig,
   type BackupFile,
-  type Feed,
   type CloudStatus,
   type GpuInfo,
   type Route,
 } from "@/lib/bindings";
 import { emit, useAppEvent } from "@/lib/bus";
 import { getFlag, saveFlag } from "@/lib/prefs";
+import { useAccount } from "@/lib/access";
+import { autoExplanation, routeOptions } from "@/lib/cloudAi";
+import { CloudAiCard } from "./CloudAi";
 import { QUICK_LOG_SHORTCUT } from "@/lib/rules";
 import { setSoundEnabled, setSoundVolume, sfx, soundEnabled, soundVolume } from "@/lib/sound";
 import {
@@ -43,7 +45,6 @@ import { installUpdate, useUpdate } from "@/lib/update";
 import { ago } from "@/lib/format";
 import { cn, errorMessage, warn } from "@/lib/utils";
 import { Account, useCloudAvailable } from "./Account";
-import { TrackerSettings } from "@/features/world/TrackerSettings";
 import { HelpCard } from "./Help";
 import { PomodoroSettings } from "./PomodoroSettings";
 import { Integrations } from "./Integrations";
@@ -58,7 +59,8 @@ export default function SettingsScreen() {
     setTabState(t);
   };
   useAppEvent("settingsTab", (t) => {
-    if (t === "conta" || t === "integracoes" || t === "aparencia" || t === "pomodoro" || t === "concursos" || t === "ia" || t === "sistema") setTabState(t);
+    if (t === "integracoes") setTabState("ia"); // nome antigo: Integrações virou parte da aba IA
+    else if (t === "conta" || t === "aparencia" || t === "pomodoro" || t === "ia" || t === "sistema") setTabState(t);
   });
   // só a versão Cloud tem conta; a base nem mostra a aba
   const cloud = useCloudAvailable();
@@ -70,20 +72,26 @@ export default function SettingsScreen() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: "integracoes", label: "Integrações", icon: Plug },
+          { id: "ia", label: "IA", icon: Bot },
           { id: "aparencia", label: "Aparência", icon: Paintbrush },
           { id: "pomodoro", label: "Pomodoro", icon: Timer },
-          { id: "concursos", label: "Concursos", icon: Newspaper },
-          { id: "ia", label: "IA", icon: Bot },
           { id: "sistema", label: "Sistema", icon: Cog },
           ...(cloud ? [{ id: "conta" as const, label: "Conta", icon: Cloud }] : []),
         ]}
       />
-      {tab === "integracoes" && <Integrations />}
+      {/* IA = conectar (antes "Integrações") + escolher quem faz cada tarefa, na ordem do uso.
+          Feeds e área do rastreador foram para o Mundo, onde são usados. */}
+      {tab === "ia" && (
+        <div className="space-y-8">
+          <Integrations />
+          <div className="space-y-4">
+            <h2 className="border-t border-border pt-6 text-sm font-semibold text-muted-foreground">Como o app usa cada IA</h2>
+            <Ai />
+          </div>
+        </div>
+      )}
       {tab === "aparencia" && <Appearance />}
       {tab === "pomodoro" && <PomodoroSettings />}
-      {tab === "concursos" && <ContestsAndNews />}
-      {tab === "ia" && <Ai />}
       {tab === "sistema" && <System />}
       {tab === "conta" && cloud && <Account />}
     </div>
@@ -381,71 +389,6 @@ function useAppConfig() {
   return { cfg, setCfg, save, status };
 }
 
-function ContestsAndNews() {
-  return (
-    <div className="space-y-4">
-      <Card title="Sua área (rastreador)">
-        <TrackerSettings />
-      </Card>
-      <Feeds />
-    </div>
-  );
-}
-
-function Feeds() {
-  const [feeds, setFeeds] = useState<Feed[]>([]);
-  const [name, setName] = useState("");
-  const [url, setUrl] = useState("");
-  const [error, setError] = useState("");
-  const load = useCallback(() => {
-    commands.listFeeds().then(setFeeds, (e) => setError(errorMessage(e)));
-  }, []);
-  useEffect(load, [load]);
-
-  async function run(action: () => Promise<unknown>) {
-    try {
-      await action();
-      setError("");
-      load();
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  }
-
-  return (
-    <Card title="Feeds de notícias (RSS)">
-      <ul className="divide-y divide-border">
-        {feeds.map((f) => (
-          <li key={f.id} className="flex items-center gap-3 py-2">
-            <Switch checked={f.active} onCheckedChange={(v) => void run(() => commands.setFeedActive(f.id, v))} aria-label={`Ativar ${f.name}`} />
-            <div className="min-w-0 flex-1">
-              <p className="truncate">{f.name}</p>
-              <p className="truncate text-xs text-muted-foreground">{f.url}</p>
-            </div>
-            <Button size="sm" variant="ghost" className="text-destructive" onClick={() => void run(() => commands.deleteFeed(f.id))}>
-              Remover
-            </Button>
-          </li>
-        ))}
-      </ul>
-      <form
-        className="flex flex-wrap gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void run(() => commands.addFeed(name || url, url).then(() => (setName(""), setUrl(""))));
-        }}
-      >
-        <Input className="w-40" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome" aria-label="Nome do feed" />
-        <Input className="min-w-60 flex-1" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://site.com/feed" aria-label="URL do feed" />
-        <Button type="submit" disabled={!url}>
-          Adicionar
-        </Button>
-      </form>
-      {error && <p className="text-sm text-destructive">{error}</p>}
-    </Card>
-  );
-}
-
 const CUSTOM = "__custom__";
 
 /**
@@ -489,20 +432,10 @@ function ModelPicker({ id, value, gpu, onChange }: { id: string; value: string; 
   );
 }
 
-/** Opções de rota: Ollama só com placa de vídeo, nuvem só com chave (e a atual sempre, para não sumir). */
-function routeOptions(local: boolean, clouds: CloudStatus[], current: Route): [Route, string][] {
-  const all: [Route, string][] = [
-    ...(local ? ([["auto", "Automático"], ["ollama", "Ollama"]] as [Route, string][]) : []),
-    ["claude", "Claude"],
-    ["chatgpt", "ChatGPT"],
-    ...clouds.filter((c) => c.has_key).map((c) => [c.id, c.label] as [Route, string]),
-  ];
-  if (!all.some(([v]) => v === current)) all.push([current, current === "auto" ? "Automático" : current]);
-  return all;
-}
-
 function Ai() {
   const { cfg, setCfg, save, status } = useAppConfig();
+  const account = useAccount();
+  const grifo = account.available && account.signedIn;
   const [gpu, setGpu] = useState<GpuInfo | null>(null);
   const [clouds, setClouds] = useState<CloudStatus[]>([]);
   useEffect(() => {
@@ -520,7 +453,7 @@ function Ai() {
         <Card title="IA local (Ollama)">
           <p className="text-sm text-muted-foreground">
             <b className="text-foreground">Serviço indisponível</b> neste computador: nenhuma placa de vídeo dedicada com 4 GB ou mais
-            {gpu.name ? ` (achei: ${gpu.name})` : ""}. Todas as tarefas de IA usam o Claude.
+            {gpu.name ? ` (achei: ${gpu.name})` : ""}. As tarefas de IA vão para o Claude, o ChatGPT ou a nuvem do Grifo (veja abaixo).
           </p>
         </Card>
       )}
@@ -539,7 +472,7 @@ function Ai() {
           />
           <p className="text-xs text-muted-foreground">
             Usado nos materiais rápidos, nos alunos da Sala e no avaliador. Um modelo só: dois não cabem juntos na placa e trocar custa
-            ~1 min. Baixe o modelo novo em Integrações.
+            ~1 min. Baixe o modelo novo no cartão do Ollama, acima.
           </p>
         </div>
         <details className="text-sm">
@@ -567,8 +500,8 @@ function Ai() {
       )}
       <Card title="Quem faz cada tarefa">
         <p className="text-xs text-muted-foreground">
-          {local ? "Automático = Ollama, e o Claude só se o Ollama estiver fora do ar. " : ""}
-          Claude e ChatGPT usam a sua assinatura (conecte em Integrações). IAs por chave de API aparecem aqui depois de salvar a chave.
+          {autoExplanation(local, grifo)} Claude e ChatGPT usam a sua assinatura (conecte acima). IAs por chave de API aparecem
+          aqui depois de salvar a chave.
           O rastreador de concursos sempre usa o Claude (precisa de busca na internet).
         </p>
         {(
@@ -579,10 +512,12 @@ function Ai() {
         ).map(([key, label]) => (
           <div key={key} className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>{label}</span>
-            <Segmented label={label} value={cfg[key]} onChange={(v) => setCfg({ ...cfg, [key]: v })} options={routeOptions(local, clouds, cfg[key])} />
+            <Segmented label={label} value={cfg[key]} onChange={(v) => setCfg({ ...cfg, [key]: v })} options={routeOptions({ local, grifo, keys: clouds.filter((c) => c.has_key).map((c) => [c.id, c.label] as [Route, string]) }, cfg[key])}
+            />
           </div>
         ))}
       </Card>
+      {grifo && <CloudAiCard account={account} />}
       <Card title="Claude Code (rastreador, Grifo e avaliador opcional)">
         <div className="space-y-1">
           <Label htmlFor="claude-cli">Comando do Claude CLI</Label>

@@ -46,19 +46,20 @@ type Widget = { label: string; hint: string; size: WidgetSize; enabled: boolean;
 /**
  * Todos os widgets do Início. Um novo entra aqui (e no layout salvo, no fim, sozinho).
  * A ordem é o layout padrão da primeira abertura e fecha as linhas de 3 colunas sem buraco:
- * [Sessão 2 + Missões 1] [Acerto 2 + Prova 1] [Questões 2 + Concursos 1] [Metas + Recordes + Horas]
+ * [Sessão 2 + Missões 1] [Prova + Concursos + Metas] [Recordes 1 + Horas 2]
  * e depois os de largura toda (só o tamanho padrão: dá para trocar em "Editar início").
+ * Acerto e Questões por dia nascem escondidos: repetiam Estudo → Desempenho (continuam na gaveta).
  */
 export const WIDGETS = {
   today: { label: "Sessão de hoje", hint: "meta do dia, erros e cartões vencidos", size: "m", enabled: true, view: cards((m) => m.TodayWidget) },
   missions: { label: "Missões do dia", hint: "metas diárias com XP", size: "s", enabled: true, view: cards((m) => m.MissionsWidget) },
-  accuracy: { label: "% de acerto por matéria", hint: "últimos 30 dias", size: "m", enabled: true, view: chart((m) => m.AccuracyWidget) },
+  accuracy: { label: "% de acerto por matéria", hint: "últimos 30 dias", size: "m", enabled: false, view: chart((m) => m.AccuracyWidget) },
   countdown: { label: "Dias até a prova", hint: "contagem regressiva da próxima prova", size: "s", enabled: true, view: cards((m) => m.CountdownWidget) },
-  questions: { label: "Questões por dia", hint: "últimos 30 dias", size: "m", enabled: true, view: chart((m) => m.QuestionsWidget) },
+  questions: { label: "Questões por dia", hint: "últimos 30 dias", size: "m", enabled: false, view: chart((m) => m.QuestionsWidget) },
   contests: { label: "Concursos da sua área", hint: "rastreador", size: "s", enabled: true, view: cards((m) => m.ContestsWidget) },
   weekly: { label: "Metas da semana", hint: "questões e horas contra o que você planejou", size: "s", enabled: true, view: cards((m) => m.WeeklyWidget) },
   records: { label: "Recordes", hint: "melhor dia, total do ano", size: "s", enabled: true, view: cards((m) => m.RecordsWidget) },
-  hours: { label: "Estudo × trabalho", hint: "horas da semana", size: "s", enabled: true, view: chart((m) => m.HoursWidget) },
+  hours: { label: "Estudo × trabalho", hint: "horas da semana", size: "m", enabled: true, view: chart((m) => m.HoursWidget) },
   heatmap: { label: "Mapa de calor do ano", hint: "dias com estudo", size: "w", enabled: true, view: cards((m) => m.HeatmapWidget) },
   news: { label: "Notícias de concursos", hint: "últimas dos seus feeds", size: "w", enabled: true, view: cards((m) => m.NewsWidget) },
   reviews: { label: "Reaulas da sala", hint: "revisões da sala de aula", size: "s", enabled: false, view: cards((m) => m.ReviewsWidget) },

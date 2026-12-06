@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { commands, type Contest_Serialize as Contest, type Exam_Serialize as Exam, type ExamInput_Deserialize as ExamInput } from "@/lib/bindings";
 import { sfx } from "@/lib/sound";
 import { warn } from "@/lib/utils";
+import { confirmAction } from "@/components/ConfirmDialog";
+import { formatDate } from "@/lib/format";
 
 /** Provas marcadas (a mais próxima primeiro), com criar e apagar. Erros viram aviso. */
 export function useExams() {
@@ -104,4 +106,41 @@ export async function toggleFollow(c: Contest): Promise<boolean> {
     toastError(e);
     return false;
   }
+}
+
+/** Matérias → Provas: marcar e apagar provas (a mais próxima conta os dias no Início). */
+export function ExamList() {
+  const { exams, reload, remove } = useExams();
+  return (
+    <section className="space-y-4">
+      <div className="rounded-2xl border border-border bg-card p-4">
+        <ExamForm onCreated={reload} />
+      </div>
+      <ul className="space-y-2">
+        {exams.map((e) => (
+          <li key={e.id} className="flex items-center gap-4 rounded-2xl border border-border bg-card p-3">
+            <span className={`retro w-16 text-center text-lg ${e.days_left < 0 ? "text-muted-foreground" : "text-primary"}`}>{e.days_left < 0 ? "✓" : e.days_left}</span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium">{e.name}</p>
+              <p className="text-xs text-muted-foreground">
+                {[formatDate(e.exam_date), e.banca, e.role].filter(Boolean).join(" · ")}
+                {e.days_left >= 0 && ` · ${e.days_left === 1 ? "falta 1 dia" : `faltam ${e.days_left} dias`}`}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-destructive"
+              onClick={() => void confirmAction(`Apagar a prova "${e.name}"?`).then((yes) => {
+                if (yes) void remove(e.id);
+              })}
+            >
+              Apagar
+            </Button>
+          </li>
+        ))}
+        {exams.length === 0 && <li className="text-sm text-muted-foreground">Nenhuma prova marcada. Marque a data e o Início conta os dias.</li>}
+      </ul>
+    </section>
+  );
 }

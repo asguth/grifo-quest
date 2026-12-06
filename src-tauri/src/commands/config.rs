@@ -164,30 +164,47 @@ pub(crate) async fn restore_named(app: &tauri::AppHandle, pool: &SqlitePool, nam
     if !src.is_file() {
         return Err(AppError::Invalid("Backup não encontrado".into()));
     }
-    // Confere que é um banco do Grifo antes de apagar qualquer coisa (abrir não basta: o SQLite só
-    // lê o cabeçalho na primeira consulta).
-    let opts = sqlx::sqlite::SqliteConnectOptions::new().filename(&src).read_only(true);
-    let valid = match sqlx::SqlitePool::connect_with(opts).await {
-        Ok(p) => {
-            let n: Result<i64, _> = sqlx::query_scalar("SELECT count(*) FROM sqlite_master WHERE name = 'subjects'").fetch_one(&p).await;
-            p.close().await;
-            matches!(n, Ok(1))
-        }
-        Err(_) => false,
-    };
-    if !valid {
-        return Err(AppError::Invalid("Esse arquivo não é um backup do Grifo Quest".into()));
-    }
+    inspect_backup(&src).await?;
     write_backup(app, pool, "-antes-de-restaurar").await?;
     pool.close().await;
-    let db = app.path().app_data_dir()?.join(crate::sys::DB_FILE);
+    swap_database(&src, &app.path().app_data_dir()?.join(crate::sys::DB_FILE)).await?;
+    app.restart()
+}
+
+/// Confere que o arquivo é um banco do Grifo e devolve a versão do esquema dele. Recusa backup de um
+/// app mais novo (as migrações dele não existem aqui: abrir quebraria). Abrir não basta: o SQLite só
+/// lê o cabeçalho na primeira consulta.
+pub(crate) async fn inspect_backup(path: &std::path::Path) -> AppResult<i64> {
+    let opts = sqlx::sqlite::SqliteConnectOptions::new().filename(path).read_only(true);
+    let found = match sqlx::SqlitePool::connect_with(opts).await {
+        Ok(p) => {
+            let subjects: Result<i64, _> = sqlx::query_scalar("SELECT count(*) FROM sqlite_master WHERE name = 'subjects'").fetch_one(&p).await;
+            let schema: Result<Option<i64>, _> = sqlx::query_scalar("SELECT max(version) FROM _sqlx_migrations WHERE success").fetch_one(&p).await;
+            p.close().await;
+            match (subjects, schema) {
+                (Ok(1), Ok(v)) => Some(v.unwrap_or(0)),
+                _ => None,
+            }
+        }
+        Err(_) => None,
+    };
+    let Some(schema) = found else {
+        return Err(AppError::Invalid("Esse arquivo não é um backup do Grifo Quest".into()));
+    };
+    if schema > crate::db::schema_version() {
+        return Err(AppError::Invalid("Esse backup é de uma versão mais nova do Grifo Quest. Atualize o app (Configurações → Sistema) e restaure de novo.".into()));
+    }
+    Ok(schema)
+}
+
+/// Troca o arquivo do banco (`db`, já fechado) por `src` e deixa o aviso de abrir a janela no banco
+/// restaurado: o app reabre à vista, não escondido na bandeja.
+pub(crate) async fn swap_database(src: &std::path::Path, db: &std::path::Path) -> AppResult<()> {
     for ext in ["-wal", "-shm"] {
         let _ = std::fs::remove_file(format!("{}{ext}", db.to_string_lossy()));
     }
-    std::fs::copy(&src, &db)?;
-    // O aviso vai no banco RESTAURADO (o antigo acabou de ser trocado): o app reabre com a janela à
-    // vista, não escondido na bandeja.
-    let opts = sqlx::sqlite::SqliteConnectOptions::new().filename(&db);
+    std::fs::copy(src, db)?;
+    let opts = sqlx::sqlite::SqliteConnectOptions::new().filename(db);
     match sqlx::SqlitePool::connect_with(opts).await {
         Ok(p) => {
             if let Err(e) = crate::settings::ask_show_on_start(&p).await {
@@ -197,7 +214,7 @@ pub(crate) async fn restore_named(app: &tauri::AppHandle, pool: &SqlitePool, nam
         }
         Err(e) => eprintln!("aviso de abrir a janela: {e}"),
     }
-    app.restart()
+    Ok(())
 }
 
 /// Apaga tudo (matérias, questões, histórico, preferências) e reinicia no assistente inicial.

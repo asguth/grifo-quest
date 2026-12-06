@@ -48,15 +48,17 @@ export function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-/** Faixas de acerto usadas em todo o app: abaixo de 60% ruim, até 80% médio, daí para cima bom. */
+/** Faixas de acerto usadas em todo o app: abaixo de 60% ruim, até 80% médio, daí para cima bom.
+ *  Só os extremos têm cor (erro/sucesso). O médio é neutro: o destaque do tema é cor de ação, não de
+ *  dado (em tema de destaque vermelho, "médio" ficava igual a "ruim"). */
 type AccLevel = "bad" | "ok" | "good";
 
 function accLevel(acc: number): AccLevel {
   return acc < 0.6 ? "bad" : acc < 0.8 ? "ok" : "good";
 }
 
-const ACC_TEXT: Record<AccLevel, string> = { bad: "text-destructive", ok: "text-primary", good: "text-success" };
-const ACC_BG: Record<AccLevel, string> = { bad: "bg-destructive/80", ok: "bg-primary", good: "bg-success" };
+const ACC_TEXT: Record<AccLevel, string> = { bad: "text-destructive", ok: "text-foreground", good: "text-success" };
+const ACC_BG: Record<AccLevel, string> = { bad: "bg-destructive/80", ok: "bg-muted-foreground", good: "bg-success" };
 
 /** Cor do texto de um % de acerto (0–1). */
 export function accTone(acc: number | null | undefined): string {
@@ -67,6 +69,20 @@ export function accTone(acc: number | null | undefined): string {
 export function accBg(acc: number): string {
   return ACC_BG[accLevel(acc)];
 }
+
+const ACC_FILL: Record<AccLevel, string> = { bad: "var(--destructive)", ok: "var(--muted-foreground)", good: "var(--accent)" };
+
+/** Mesma régua em cor CSS, para os gráficos (Recharts pinta com `fill`). */
+export function accFill(acc: number): string {
+  return ACC_FILL[accLevel(acc)];
+}
+
+/** Legenda da régua (amostra de cor + faixa): nunca o nome da cor, que muda com o tema. */
+export const ACC_LEGEND = [
+  { fill: ACC_FILL.good, label: "80% ou mais" },
+  { fill: ACC_FILL.ok, label: "60–79%" },
+  { fill: ACC_FILL.bad, label: "abaixo de 60%" },
+] as const;
 
 /** Cor estável por fonte de notícia (capa enquanto a notícia não tem imagem). */
 export function feedColor(name: string): string {

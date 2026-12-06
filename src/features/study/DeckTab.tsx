@@ -16,6 +16,7 @@ import { NEW_CARDS_PER_DAY } from "@/lib/rules";
 import { sfx } from "@/lib/sound";
 import { cn, warn } from "@/lib/utils";
 import { CardGenerator } from "./CardGenerator";
+import { confirmAction } from "@/components/ConfirmDialog";
 
 const SOURCE: Record<string, string> = { grifo: "IA", erro: "Erro", manual: "Seu" };
 /** Mostra no máximo isso de uma vez (baralho grande não trava a tela). */
@@ -42,7 +43,7 @@ function statusOf(c: DeckCard, today: string): Exclude<Status, "all"> {
 
 const STATUS: Record<Exclude<Status, "all">, { label: string; tone: string; dot: string }> = {
   today: { label: "Revisar hoje", tone: "text-destructive", dot: "bg-destructive" },
-  new: { label: "Novo", tone: "text-primary", dot: "bg-primary" },
+  new: { label: "Novo", tone: "text-foreground", dot: "bg-muted-foreground" }, // novo não é alerta: neutro
   learning: { label: "Aprendendo", tone: "text-amber-400", dot: "bg-amber-400" },
   mastered: { label: "Dominado", tone: "text-success", dot: "bg-success" },
 };
@@ -193,7 +194,7 @@ export function DeckTab({
   }, [cards]);
 
   async function remove(c: DeckCard) {
-    if (!window.confirm("Apagar este cartão?")) return;
+    if (!(await confirmAction("Apagar este cartão?"))) return;
     setCards((cs) => cs && cs.filter((x) => x.id !== c.id));
     try {
       await commands.deleteCard(c.id);

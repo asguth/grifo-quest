@@ -17,9 +17,9 @@ export const TOUR: Step[] = [
   { slot: "diario", title: "Início", text: "Missões do dia, XP, sequência e seus gráficos. Em “Editar início” você arrasta e redimensiona os widgets." },
   { slot: "foco", title: "Estudo", text: "O coração do app: sessão de questões do dia, flashcards, caderno de erros, desempenho e o pomodoro." },
   { slot: "sala", title: "Sala de aula", text: "Você explica o tópico e os alunos virtuais perguntam justamente onde você ficou raso. Ensinar fixa." },
-  { slot: "materias", title: "Matérias", text: "Seu edital verticalizado: teoria, questões e 3 revisões por tópico, e os materiais do Grifo." },
-  { slot: "mundo", title: "Mundo", text: "Notícias de concursos, o rastreador da sua área e a contagem regressiva das suas provas." },
-  { slot: "config", title: "Configurações", text: "Temas, IA, integrações, conta e backup. Achou um problema? Configurações → Sistema → Ajuda." },
+  { slot: "materias", title: "Matérias", text: "Seu edital verticalizado (teoria, questões e 3 revisões por tópico, materiais do Grifo) e as datas das suas provas." },
+  { slot: "mundo", title: "Mundo", text: "Notícias de concursos (com as fontes que você escolhe) e o rastreador da sua área." },
+  { slot: "config", title: "Configurações", text: "IA, temas, pomodoro, conta e backup. Achou um problema? Configurações → Sistema → Ajuda." },
   { title: "Uma última dica", text: `${QUICK_LOG_SHORTCUT} lança questões feitas fora do app, de qualquer lugar do Windows. Bons estudos!` },
 ];
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bug, Eye, EyeOff, Lightbulb, Loader2, Megaphone, Send, Terminal, Trash2 } from "lucide-react";
+import { Bug, Eye, Lightbulb, Loader2, Megaphone, Send, ToggleLeft, ToggleRight, Trash2 } from "lucide-react";
 import { NativeSelect } from "@/components/fields";
 import { Segmented } from "@/components/Segmented";
 import { toast, toastError } from "@/components/toast";
@@ -14,6 +14,7 @@ import { FEEDBACK_STATUS, type Feedback } from "./Help";
 
 type Kind = "info" | "update" | "warning";
 type Row = { id: string; title: string; body: string; kind: Kind; active: boolean; created_at: string };
+type Stat = { id: string; vistos: number; com_conta: number };
 
 export const ANNOUNCEMENT_KIND: Record<Kind, string> = { info: "Novidade", update: "Atualização", warning: "Importante" };
 
@@ -33,33 +34,21 @@ export function useIsAdmin(signedIn: boolean): boolean {
   return admin;
 }
 
-/** Configurações → Conta, só para dev: avisos para todo mundo e caixa de entrada da Ajuda. */
-export function AdminPanel() {
-  return (
-    <section className="space-y-5 rounded-2xl border border-primary/40 bg-card p-6 shadow-soft">
-      <div className="flex items-center gap-3">
-        <span className="grid size-10 place-items-center rounded-xl bg-primary/15 text-primary">
-          <Terminal className="size-5" />
-        </span>
-        <div>
-          <h2 className="font-semibold">Painel do dev</h2>
-          <p className="text-sm text-muted-foreground">Só a sua conta vê isto.</p>
-        </div>
-      </div>
-      <Announcements />
-      <Inbox />
-    </section>
-  );
-}
-
-function Announcements() {
+export function Announcements() {
   const [rows, setRows] = useState<Row[]>([]);
+  const [stats, setStats] = useState<Record<string, Stat>>({});
   const [kind, setKind] = useState<Kind>("info");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const load = () => void rest<Row[]>("announcements?select=id,title,body,kind,active,created_at&order=created_at.desc&limit=20").then(setRows, toastError);
+  const load = () => {
+    void rest<Row[]>("announcements?select=id,title,body,kind,active,created_at&order=created_at.desc&limit=20").then(setRows, toastError);
+    void rest<Stat[]>("rpc/announcement_stats", { method: "POST", body: {} }).then(
+      (list) => setStats(Object.fromEntries(list.map((x) => [x.id, x]))),
+      (e) => warn("ler quem viu os avisos", e),
+    );
+  };
   useEffect(load, []);
 
   async function publish() {
@@ -108,9 +97,15 @@ function Announcements() {
             <li key={r.id} className={cn("flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm", !r.active && "opacity-60")}>
               <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[11px]">{ANNOUNCEMENT_KIND[r.kind]}</span>
               <span className="min-w-0 flex-1 truncate">{r.title}</span>
+              <span
+                className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground tabular-nums"
+                title={stats[r.id] ? `${stats[r.id].vistos} viram: ${stats[r.id].com_conta} com conta, ${stats[r.id].vistos - stats[r.id].com_conta} sem conta` : "Ainda ninguém viu"}
+              >
+                <Eye className="size-3.5" /> {(stats[r.id]?.vistos ?? 0).toLocaleString("pt-BR")}
+              </span>
               <span className="shrink-0 text-xs text-muted-foreground">{ago(r.created_at)}</span>
-              <button className="text-muted-foreground hover:text-foreground" title={r.active ? "Esconder" : "Mostrar de novo"} onClick={() => patch(r.id, { active: !r.active })}>
-                {r.active ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
+              <button className="text-muted-foreground hover:text-foreground" title={r.active ? "Ativo: clique para esconder" : "Escondido: clique para mostrar de novo"} onClick={() => patch(r.id, { active: !r.active })}>
+                {r.active ? <ToggleRight className="size-4" /> : <ToggleLeft className="size-4" />}
               </button>
               <button className="text-muted-foreground hover:text-destructive" title="Apagar" onClick={() => remove(r.id)}>
                 <Trash2 className="size-4" />
@@ -125,7 +120,7 @@ function Announcements() {
 
 type Incoming = Feedback & { author_id: string };
 
-function Inbox() {
+export function Inbox() {
   const [rows, setRows] = useState<Incoming[]>([]);
   const [filter, setFilter] = useState<"open" | "all">("open");
   const [reply, setReply] = useState<Record<string, string>>({});
@@ -143,7 +138,7 @@ function Inbox() {
     }, toastError);
 
   return (
-    <div className="space-y-3 border-t border-border pt-4">
+    <div className="space-y-3">
       <div className="flex items-center gap-3">
         <h3 className="flex-1 text-sm font-medium">Caixa de entrada da Ajuda</h3>
         <Segmented

@@ -34,6 +34,7 @@ import { NEWS_RELEVANT } from "@/lib/rules";
 import { sfx } from "@/lib/sound";
 import { cn, warn } from "@/lib/utils";
 import { masonry } from "./masonry";
+import { Feeds } from "./Feeds";
 import { DEFAULT_VIEW, groupNews, inPeriod, parseView, sortNews, timeOf, type NewsLayout, type NewsPeriod, type NewsSort, type NewsView } from "./news";
 
 const TAG_LABEL: Record<string, string> = {
@@ -103,6 +104,7 @@ export function NewsBoard() {
   const [open, setOpen] = useState<NewsItem | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [limit, setLimit] = useState(PAGE);
+  const [feedsOpen, setFeedsOpen] = useState(false);
   const [gridRef, width] = useWidth<HTMLDivElement>();
   const columns = Math.max(1, Math.min(3, Math.floor((width + 16) / (COLUMN_MIN + 16))));
   const sentinel = useRef<HTMLDivElement>(null);
@@ -223,7 +225,16 @@ export function NewsBoard() {
           <Button variant="secondary" size="sm" disabled={refreshing} onClick={() => void refresh()}>
             <RefreshCw className={cn(refreshing && "animate-spin")} /> Atualizar
           </Button>
+          {/* feeds RSS moram aqui (antes: Configurações → Concursos), perto de onde fazem efeito */}
+          <Button variant="ghost" size="sm" onClick={() => setFeedsOpen(true)}>
+            <Rss /> Fontes
+          </Button>
         </div>
+        <Sheet open={feedsOpen} onOpenChange={setFeedsOpen} title="Fontes de notícias" description="Os feeds RSS que o app lê ao abrir e a cada 3 h.">
+          <div className="h-full overflow-y-auto p-6">
+            <Feeds />
+          </div>
+        </Sheet>
 
         <div className="flex flex-wrap items-center gap-2">
           <div role="tablist" aria-label="Quais notícias" className="inline-flex rounded-xl border border-border bg-background p-1">

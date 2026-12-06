@@ -27,7 +27,6 @@ Legenda: 🔵 planejado · ⚪ ideia (sem compromisso) · ✋ depende de você
 | 🔵 | **Nota de corte e projeção** | Cadastrar a nota de corte e projetar a nota (acerto por matéria × peso): "faltam X pontos para passar" |
 | 🔵 | **Reta final** | Últimos 15 dias: só caderno de erros, flashcards e pontos fracos; sem matéria nova |
 | 🔵 | **Motivo do erro** | "Não sabia / confundi / falta de atenção / pegadinha" ao errar, visível no Desempenho (coluna nova + gráfico) |
-| 🔵 | Sala de aula sem placa de vídeo | Alunos e avaliador pelo Claude ou Gemini/GPT/Grok quando não há IA local |
 | 🔵 | Tempo por questão no simulado | Comparar com o tempo da prova real, por matéria |
 | 🔵 | Lançamento rápido com tópico | `30 15 lgpd#direitos fgv` e prévia antes do Enter |
 | 🔵 | Lista de bancas editável | Hoje é fixa em `domain/quick_log.rs` |
@@ -65,13 +64,30 @@ Um instalador só para todos: a nuvem vai dentro do app e é a conta com assinat
 | 🟢 | Tela Comunidade (perfil com recados/depoimentos/amigos, comunidades com fórum, busca, bloqueio, denúncia) | Feita |
 | 🔵 | Mural (posts, dúvidas com resposta aceita, sessões de estudo, penas, comentários), fotos, notificações, liga da semana, provas dos amigos, questão do dia | Feito no app; migração `…0300_feed.sql` a aplicar |
 | ⚪ | Pagamento (Pix + cartão) com webhook gravando `subscriptions` | Gateway a escolher |
-| ⚪ | Login com Google (PKCE + retorno em 127.0.0.1) | Depois do código por e-mail |
 | ⚪ | SMTP próprio no domínio (Resend/Brevo) para o código por e-mail | Domínio comprado, falta configurar |
 | ⚪ | Nível/XP do perfil são informados pelo app (dá para forjar) | Ranking com prêmio exige cálculo no servidor |
 
 ---
 
 ## Entregue
+
+### 0.7.0 (em andamento, branch `feat/monetizacao`; beta fechado `0.7.0-beta.1`)
+- **Pagamento (Mercado Pago)**: Config → Conta mostra os planos com preço e vagas do servidor; mensal = assinatura recorrente no cartão, anual e fundador = pagamento único (Pix ou cartão) com aviso de renovação 15 dias antes; vaga de fundador reservada 30 min com trava (a última não vende duas vezes); webhook confere a assinatura HMAC e consulta a API (não confia no aviso), idempotente; estorno zera as moedas não usadas; cancelar pelo app (motivo opcional) mantém o acesso até o fim; garantia de 7 dias. Pagamento atrás de um adaptador (`_shared/billing.ts`): trocar de conta ou de provedor não muda o app.
+- **Tela Admin** só para a conta de admin, no menu: números do negócio com variação semanal, cadastros e testes por dia, moedas e custo de IA por dia, margem do P90 contra o limite, moedas por tarefa e modelo, retenção por turma em mapa de calor, motivos de cancelamento, downloads por release, avisos e caixa da Ajuda.
+- **Beta aberto** (decisão de 30/11): um plano só (Escudeiro mensal; anual e Ancestral fora da venda), cadastro com e-mail e senha (entra na hora) ou Google, **comunidade grátis para qualquer conta**, teste grátis de 7 dias/1.500 moedas **escolhido pela pessoa** (boas-vindas do beta, Config → Conta, aviso "sem plano"), barra de moedas no menu com popup de uso (estilo "plan usage"), voltar de tela com Backspace ou o botão do mouse, mãozinha em tudo que é clicável.
+- **Cadastro completo** (30/11): nome, @ da comunidade, celular, nascimento (só 18+) e senha forte com medidor e confirmação; quem entra pelo Google completa numa tela logo depois do login. O servidor confere idade e @ e só libera comunidade e teste grátis com o cadastro completo. Termos e privacidade em 2026-11-30 (todos aceitam de novo). Admin: quantos viram cada aviso.
+- **Oferta dinâmica** (04/12): teste grátis, planos e aviso do beta vêm do servidor (`public_offer`, também sem conta); Config → Conta deslogada mostra o teste e o plano. Login: "Entrar" sem aceite; aceite e idade só ao criar conta (ou no "Complete seu cadastro" de quem entrou pelo Google).
+- **Login em popup** de qualquer tela (`requireSignIn`) e **Continuar com Google** (PKCE, o navegador da pessoa volta para um servidor local temporário em 127.0.0.1; sem segredo no app). Termos e privacidade abrem dentro do app (sem site).
+- **Beta fechado**: conta nova pelo **código no e-mail** (o modo padrão do login; senha continua para contas do painel) com convite opcional `GRIFO-XXXX-XXXX` → 14 dias e 3.000 moedas (`rpc/redeem_invite`, uma vez por código e por conta); 30 convites gerados no servidor (lista fora do git).
+- **Licença**: código passa para a GNU AGPL-3.0 (`AGPL-3.0-only`); marcas em `TRADEMARKS.md`; DCO + rascunho de CLA em `CONTRIBUTING.md` (PRs externos fechados até a revisão).
+- **Release no CI**: tag `vX.Y.Z` → GitHub Actions compila, assina na SignPath (quando aprovada), refaz o `.sig` do updater e publica; `-beta.N` sai como prerelease fora do canal estável. `release.mjs` só cria a tag (`--local` para emergência). Política em `CODE_SIGNING.md`.
+- **Moedas (servidor)**: planos (Escudeiro mensal R$ 19,90 / anual R$ 149, Ancestral fundador R$ 99 com 100 vagas), assinaturas `trial/active/grace/canceled/expired`, teste grátis de 7 dias com 1.500 moedas, livro-razão com reserva (pior caso) e liquidação (custo real, `ceil`), tetos diários do usuário e global, chave geral `ia_nuvem_ligada`. Testado num Postgres real (concorrência, idempotência, conservação) no `grifo-cloud/tests`.
+- **IA na nuvem (servidor)**: Edge Function `ai` no grifo-cloud: confere o login, reserva, chama o Gemini (Lite/Flash, raciocínio desligado) e liquida pelo uso real; erros com tipo, nada cobrado quando o provedor falha, 30 pedidos por minuto. Trocar de provedor = novo adaptador + `ai_models.provider`. Modelos: Gemini 3.5 Flash-Lite (Econômico) e 3.6 Flash (Caprichado; o Google fechou o 2.5 para contas novas). O app manda o nível, o servidor escolhe o modelo.
+- **Backup na nuvem endurecido**: regras no servidor (50 MB, 5 versões, 1 automático e 3 manuais por dia, só assinante grava, o dono lê por 30 dias depois do fim e um job apaga), metadados com SHA-256, nome do PC e versão do esquema; restauração avisa quando o backup é de outro PC ou mais antigo que o banco local e recusa backup de versão mais nova; restaurar direto no assistente de uma instalação limpa; testes ponta a ponta (enviar → apagar → restaurar → mesmas contagens e hash; instalação limpa abre sem o assistente).
+- **Métricas do admin** (Config → Conta → Painel do dev): contas, ativos 7/30 d, trial, pagantes por plano, fundadores, MRR, retenção por turma (ativos e assinantes em 30/90/365 d), motivos de cancelamento, % de assinantes com IA, custo de IA e por usuário (P50/P90/P99), **margem do P90 por plano** com alerta acima de 25%, moedas por tarefa e modelo, reservas presas, "Problema" por 100 questões por modelo; aba Downloads (API pública do GitHub); "Recalcular estimativas" pela mediana real (ceil, 20+ amostras).
+- **Termos e privacidade (LGPD)**: textos em `grifo-cloud/legal/` (controlador, bases legais, suboperadores Supabase/Google/Mercado Pago/Brevo, backup, retenção, direitos, suporte em 2 dias úteis, moderação, assinatura, teste grátis, regra do fundador, arrependimento de 7 dias, "a IA erra"), com `[REVISAR]` no que precisa de advogado. Aceite no login (checkbox + links) com a versão gravada no perfil; contas antigas aceitam na faixa do Grifinho; a IA na nuvem recusa (`termos_pendentes`) sem aceite.
+- **E-mail**: templates pt-BR com a cara do app (código de login, cadastro, troca de e-mail, avisos de backup e da renovação do fundador) em `grifo-cloud/email-templates`; DNS do domínio (ImprovMX + Brevo, SPF único, DMARC `p=none`) em `grifo-cloud/docs/dns-grifoquest.md`. ✋ Falta: conta no Brevo, DNS e SMTP no Supabase.
+- **IA na nuvem no app**: rota "Nuvem do Grifo" (Config → IA, só logado) com nível Econômico/Caprichado e tabela de custo em moedas lida do servidor; Automático = Ollama → Claude/ChatGPT da pessoa → nuvem do Grifo (só com plano); pré-geração de questões e tarefas de fundo nunca gastam moedas; **Sala de aula sem placa de vídeo** (alunos e avaliador pela nuvem ou pelas assinaturas); saldo no menu e em Config → Conta com histórico; aviso do Grifinho com botão (Assinar, Usar o Econômico, Entrar); "visto por último" para a retenção.
 
 ### 0.2.3 (nov/2026)
 - **Tira-dúvidas** (aba do Estudo, "Pergunte ao Grifo"): chat com a IA sobre a matéria ou o tópico, usando o material do tópico; a resposta vem escrevendo (Ollama) e, se você sair da aba, o Grifinho avisa quando responder.
@@ -162,6 +178,12 @@ Quando um for resolvido, apague a linha.
 - `mcp-server`: SQL repetido do app (crate comum se divergir).
 - IDs `i32` (specta proíbe `i64`).
 - Acessibilidade: contraste AA testado só nos temas prontos; sem auditoria com leitor de tela.
+
+### Nuvem
+- `cloud_backup.rs`: backup é do banco inteiro; acima de 50 MB comprimido o app recusa (só o backup no PC). Sem sincronização entre PCs.
+- `backup-retention`: avisos por e-mail (fim da assinatura e 7 dias antes de apagar) só listados até o SMTP da Fase 7.
+- Termos: excluir a conta pelo app ainda não existe (pedido por contato@); `ai_usage` sem rotina de expurgo (política fala em 2 anos).
+- `grifo_cloud.rs`: banco do servidor fora do ar 3 vezes depois da resposta do provedor = custo absorvido (a pessoa recebe o texto).
 
 ### Build
 - `src-tauri/build.rs`: em debug, sem o binário do MCP, cria um placeholder vazio (os testes rodam; `tauri dev/build` trocam pelo real).

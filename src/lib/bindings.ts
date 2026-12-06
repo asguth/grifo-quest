@@ -10,6 +10,10 @@ export const commands = {
 	accountSendCode: (email: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("account_send_code", { email }, options),
 	accountVerifyCode: (email: string, code: string, options?: InvokeOptions) => __TAURI_INVOKE<AccountStatus_Serialize>("account_verify_code", { email, code }, options),
 	accountSignInPassword: (email: string, password: string, options?: InvokeOptions) => __TAURI_INVOKE<AccountStatus_Serialize>("account_sign_in_password", { email, password }, options),
+	/**  Entrar (ou criar a conta) com o Google: abre o navegador e espera a volta em 127.0.0.1. */
+	accountSignInGoogle: (options?: InvokeOptions) => __TAURI_INVOKE<AccountStatus_Serialize>("account_sign_in_google", undefined, options),
+	/**  Criar conta com e-mail e senha (entra na hora). */
+	accountSignUpPassword: (email: string, password: string, options?: InvokeOptions) => __TAURI_INVOKE<AccountStatus_Serialize>("account_sign_up_password", { email, password }, options),
 	accountAccess: (options?: InvokeOptions) => __TAURI_INVOKE<CloudAccess>("account_access", undefined, options),
 	accountSignOut: (options?: InvokeOptions) => __TAURI_INVOKE<null>("account_sign_out", undefined, options),
 	accountPlan: (options?: InvokeOptions) => __TAURI_INVOKE<Plan_Serialize>("account_plan", undefined, options),
@@ -18,9 +22,32 @@ export const commands = {
 	cloudBackupNow: (options?: InvokeOptions) => __TAURI_INVOKE<CloudBackup_Serialize>("cloud_backup_now", undefined, options),
 	/**  Baixa e restaura um backup da nuvem (guarda o atual antes; o app reinicia). */
 	cloudRestore: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("cloud_restore", { name }, options),
+	/**  Avisos antes de restaurar (outro PC, mais antigo que o banco local, versão mais nova do app). */
+	cloudRestoreCheck: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<RestoreCheck_Serialize>("cloud_restore_check", { name }, options),
 	cloudDeleteBackup: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("cloud_delete_backup", { name }, options),
 	/**  Avisos do dev para todo mundo (com ou sem conta). */
 	announcements: (options?: InvokeOptions) => __TAURI_INVOKE<Announcement[]>("announcements", undefined, options),
+	/**  O @ da comunidade está livre? (funciona sem conta: o cadastro confere antes de criar) */
+	handleAvailable: (handle: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("handle_available", { handle }, options),
+	/**  Conta que este aparelho (ou esta conta) viu o aviso. Erro de rede não importa. */
+	announcementSeen: (id: string, device: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("announcement_seen", { id, device }, options),
+	/**  Teste grátis, planos e aviso do beta (funciona sem conta). */
+	cloudOffer: (options?: InvokeOptions) => __TAURI_INVOKE<CloudOffer_Serialize>("cloud_offer", undefined, options),
+	/**  Preço em moedas de cada tarefa na IA na nuvem do Grifo (não precisa de conta). */
+	cloudAiInfo: (options?: InvokeOptions) => __TAURI_INVOKE<CloudAiInfo_Serialize>("cloud_ai_info", undefined, options),
+	/**  Últimos usos da IA na nuvem (Configurações → Conta). */
+	coinHistory: (options?: InvokeOptions) => __TAURI_INVOKE<CoinUse[]>("coin_history", undefined, options),
+	/**  Manda de novo o código de confirmação do cadastro. */
+	accountResendSignup: (email: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("account_resend_signup", { email }, options),
+	/**  Verificação em duas etapas desta conta e desta sessão. */
+	accountSecurity: (options?: InvokeOptions) => __TAURI_INVOKE<Security_Serialize>("account_security", undefined, options),
+	accountMfaEnroll: (options?: InvokeOptions) => __TAURI_INVOKE<MfaEnrollment>("account_mfa_enroll", undefined, options),
+	accountMfaVerify: (factorId: string, code: string, options?: InvokeOptions) => __TAURI_INVOKE<Security_Serialize>("account_mfa_verify", { factorId, code }, options),
+	accountMfaDisable: (factorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Security_Serialize>("account_mfa_disable", { factorId }, options),
+	/**  Baixa tudo o que a nuvem guarda da pessoa para `Downloads/grifo-quest-meus-dados-<data>.json`. */
+	accountExport: (options?: InvokeOptions) => __TAURI_INVOKE<string>("account_export", undefined, options),
+	/**  Exclui a conta na nuvem (pede "EXCLUIR"); os estudos no PC ficam. */
+	accountDelete: (confirm: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("account_delete", { confirm }, options),
 	dailyQuestionDraft: (theme: string, options?: InvokeOptions) => __TAURI_INVOKE<DailyDraft>("daily_question_draft", { theme }, options),
 	listSubjects: (options?: InvokeOptions) => __TAURI_INVOKE<Subject[]>("list_subjects", undefined, options),
 	createSubject: (input: SubjectInput, options?: InvokeOptions) => __TAURI_INVOKE<number>("create_subject", { input }, options),
@@ -147,7 +174,8 @@ export const commands = {
 	gpuInfo: (options?: InvokeOptions) => __TAURI_INVOKE<GpuInfo_Serialize>("gpu_info", undefined, options),
 	/**
 	 *  Assistente inicial: ajusta a IA à placa de vídeo. Com placa, os três papéis usam o modelo que
-	 *  cabe na VRAM; sem placa, as rotas vão para o Claude (o Ollama nem é oferecido).
+	 *  cabe na VRAM; sem placa, as rotas ficam no Automático (Claude/ChatGPT da pessoa, senão a nuvem do
+	 *  Grifo para quem tem plano), inclusive a Sala de aula.
 	 */
 	applyHardwareDefaults: (options?: InvokeOptions) => __TAURI_INVOKE<GpuInfo_Serialize>("apply_hardware_defaults", undefined, options),
 	cloudStatus: (options?: InvokeOptions) => __TAURI_INVOKE<CloudStatus[]>("cloud_status", undefined, options),
@@ -239,6 +267,8 @@ export const commands = {
 /** Events */
 export const events = {
 	classEvent: makeEvent<ClassEvent_Serialize, ClassEvent_Deserialize>("class-event"),
+	cloudAiNotice: makeEvent<CloudAiNotice, CloudAiNotice>("cloud-ai-notice"),
+	cloudCoins: makeEvent<CloudCoins, CloudCoins>("cloud-coins"),
 	grifoEvent: makeEvent<GrifoEvent, GrifoEvent>("grifo-event"),
 	integrationEvent: makeEvent<IntegrationEvent_Serialize, IntegrationEvent_Deserialize>("integration-event"),
 	navigateTo: makeEvent<NavigateTo, NavigateTo>("navigate-to"),
@@ -262,6 +292,8 @@ export type AccountStatus_Deserialize = {
 	signed_in: boolean,
 	email?: string | null,
 	user_id?: string | null,
+	/**  Cadastro feito, falta o código que chegou no e-mail (`account_verify_code`). */
+	needs_code: boolean,
 };
 
 export type AccountStatus_Serialize = {
@@ -270,6 +302,8 @@ export type AccountStatus_Serialize = {
 	signed_in: boolean,
 	email: string | null,
 	user_id: string | null,
+	/**  Cadastro feito, falta o código que chegou no e-mail (`account_verify_code`). */
+	needs_code: boolean,
 };
 
 /**  Quem está logado (mostrado como "Conectado como …"). */
@@ -364,6 +398,9 @@ export type BackupFile = {
 	kb: number,
 };
 
+/**  Quem pediu o backup (o servidor limita por dia: 1 automático e 3 manuais). */
+export type BackupKind = "auto" | "manual";
+
 /**  Rascunho de cartão (a IA sugere; a pessoa revisa antes de salvar). */
 export type CardDraft = {
 	front: string,
@@ -457,6 +494,32 @@ export type CloudAccess = {
 	expires_at: number | null,
 };
 
+export type CloudAiInfo = CloudAiInfo_Serialize | CloudAiInfo_Deserialize;
+
+export type CloudAiInfo_Deserialize = {
+	/**  Este build tem a nuvem. */
+	available: boolean,
+	/**  Chave geral do servidor (`ia_nuvem_ligada`). */
+	on: boolean,
+	estimates: CloudEstimate_Deserialize[],
+};
+
+export type CloudAiInfo_Serialize = {
+	/**  Este build tem a nuvem. */
+	available: boolean,
+	/**  Chave geral do servidor (`ia_nuvem_ligada`). */
+	on: boolean,
+	estimates: CloudEstimate_Serialize[],
+};
+
+/**  Erro da nuvem que pede uma ação da pessoa (o Grifinho avisa com botão). */
+export type CloudAiNotice = {
+	/**  sem_moedas | sem_plano | termos_pendentes | consentimento_pendente | teto_diario | limite_taxa | ia_desligada | nao_autenticado */
+	code: string,
+	message: string,
+	level: CloudLevel,
+};
+
 export type CloudBackup = CloudBackup_Serialize | CloudBackup_Deserialize;
 
 export type CloudBackup_Deserialize = {
@@ -465,6 +528,11 @@ export type CloudBackup_Deserialize = {
 	kb: number,
 	/**  ISO 8601 (vem do servidor). */
 	created_at?: string | null,
+	/**  auto | manual (backups antigos, sem o sufixo, contam como manual). */
+	kind: BackupKind,
+	/**  Nome do PC que enviou ("" nos backups antigos). */
+	device: string,
+	app_version?: string | null,
 };
 
 export type CloudBackup_Serialize = {
@@ -473,7 +541,38 @@ export type CloudBackup_Serialize = {
 	kb: number,
 	/**  ISO 8601 (vem do servidor). */
 	created_at: string | null,
+	/**  auto | manual (backups antigos, sem o sufixo, contam como manual). */
+	kind: BackupKind,
+	/**  Nome do PC que enviou ("" nos backups antigos). */
+	device: string,
+	app_version: string | null,
 };
+
+/**  Saldo depois de uma resposta (o menu atualiza sem perguntar ao servidor). */
+export type CloudCoins = {
+	available: number,
+};
+
+export type CloudEstimate = CloudEstimate_Serialize | CloudEstimate_Deserialize;
+
+export type CloudEstimate_Deserialize = {
+	/**  Tarefa do servidor (questoes, explicar…). */
+	task: string,
+	label: string,
+	economico?: number | null,
+	caprichado?: number | null,
+};
+
+export type CloudEstimate_Serialize = {
+	/**  Tarefa do servidor (questoes, explicar…). */
+	task: string,
+	label: string,
+	economico: number | null,
+	caprichado: number | null,
+};
+
+/**  Nível escolhido em Configurações → IA (`ui_cloud_model`). */
+export type CloudLevel = "economico" | "caprichado";
 
 export type CloudModels = CloudModels_Serialize | CloudModels_Deserialize;
 
@@ -499,6 +598,34 @@ export type CloudModels_Serialize = {
 	custom_url: string,
 };
 
+/**
+ *  O que o app oferece, com ou sem conta: teste grátis, planos e o aviso do beta (tudo do servidor,
+ *  muda sem versão nova).
+ */
+export type CloudOffer = CloudOffer_Serialize | CloudOffer_Deserialize;
+
+/**
+ *  O que o app oferece, com ou sem conta: teste grátis, planos e o aviso do beta (tudo do servidor,
+ *  muda sem versão nova).
+ */
+export type CloudOffer_Deserialize = {
+	teste_dias: number,
+	teste_moedas: number,
+	aviso_beta: string,
+	planos: PlanForSale_Deserialize[],
+};
+
+/**
+ *  O que o app oferece, com ou sem conta: teste grátis, planos e o aviso do beta (tudo do servidor,
+ *  muda sem versão nova).
+ */
+export type CloudOffer_Serialize = {
+	teste_dias: number,
+	teste_moedas: number,
+	aviso_beta: string,
+	planos: PlanForSale_Serialize[],
+};
+
 export type CloudStatus = {
 	id: Cloud,
 	label: string,
@@ -508,6 +635,14 @@ export type CloudStatus = {
 	key_page: string,
 	/**  Endereço da API (editável só na "Outra IA"). */
 	base_url: string,
+};
+
+export type CoinUse = {
+	created_at: string,
+	task: string,
+	model: string,
+	moedas: number,
+	ok: boolean,
 };
 
 export type Contest = Contest_Serialize | Contest_Deserialize;
@@ -958,6 +1093,15 @@ export type McpTarget = "claude_code" | "claude_desktop" |
 /**  Codex CLI (ChatGPT pela assinatura); o app do Codex lê o mesmo `~/.codex/config.toml`. */
 "codex";
 
+/**  Autenticador novo esperando o primeiro código. */
+export type MfaEnrollment = {
+	factor_id: string,
+	/**  QR em SVG (data URI) para o app autenticador ler. */
+	qr_svg: string,
+	/**  O mesmo segredo para digitar à mão. */
+	secret: string,
+};
+
 export type Mission = {
 	id: number,
 	description: string,
@@ -1044,6 +1188,37 @@ export type Phase = "focus" | "break";
 /**  Assinatura de quem está logado (lida do servidor: `my_plan`). */
 export type Plan = Plan_Serialize | Plan_Deserialize;
 
+/**  Plano à venda (preço e moedas do servidor). */
+export type PlanForSale = PlanForSale_Serialize | PlanForSale_Deserialize;
+
+/**  Plano à venda (preço e moedas do servidor). */
+export type PlanForSale_Deserialize = {
+	id: string,
+	nome: string,
+	preco_centavos: number,
+	/**  mensal | anual | fundador */
+	periodo: string,
+	moedas_mes: number,
+	/**  Só no fundador: vagas que dá para comprar agora. */
+	vagas?: number | null,
+	renova_como?: string | null,
+	renova_preco_centavos?: number | null,
+};
+
+/**  Plano à venda (preço e moedas do servidor). */
+export type PlanForSale_Serialize = {
+	id: string,
+	nome: string,
+	preco_centavos: number,
+	/**  mensal | anual | fundador */
+	periodo: string,
+	moedas_mes: number,
+	/**  Só no fundador: vagas que dá para comprar agora. */
+	vagas: number | null,
+	renova_como: string | null,
+	renova_preco_centavos: number | null,
+};
+
 /**  Uma matéria proposta (ainda não salva): o usuário revisa antes de aplicar. */
 export type PlanSubject = {
 	name: string,
@@ -1054,24 +1229,64 @@ export type PlanSubject = {
 
 /**  Assinatura de quem está logado (lida do servidor: `my_plan`). */
 export type Plan_Deserialize = {
-	/**  Comunidade e backup liberados. */
+	/**  Comunidade, backup e IA na nuvem liberados. */
 	active: boolean,
+	/**  Selo: escudeiro | ancestral. */
 	plan?: string | null,
-	/**  active | trialing | past_due | canceled */
+	/**  Plano comprado: escudeiro_mensal | escudeiro_anual | ancestral. */
+	plan_id?: string | null,
+	/**  trial | active | grace | canceled | expired */
 	status?: string | null,
-	/**  ISO 8601, fim do período pago. */
+	/**  ISO 8601, fim do período pago (ou do teste grátis). */
 	current_period_end?: string | null,
+	trial?: boolean,
+	/**  Selo de fundador (permanente). */
+	fundador?: boolean,
+	/**  Moedas disponíveis (saldo − reservas abertas). */
+	saldo_moedas?: number,
+	/**  Cancelou: o acesso vai até `current_period_end` e não cobra de novo. */
+	cancela_no_fim?: boolean,
+	/**  Anual/fundador (Pix ou cartão, sem cobrança automática): o app lembra de renovar. */
+	pagamento_unico?: boolean,
+	/**  Plano da renovação (o fundador renova como escudeiro_anual). */
+	renova_como?: string | null,
+	/**  A pessoa ainda pode ativar o teste grátis (uma vez por conta). */
+	trial_disponivel?: boolean,
+	/**  Moedas que o período atual dá (barra de uso: gastas = isto − saldo). */
+	moedas_periodo?: number,
+	/**  ISO 8601: quando o período atual começou. */
+	periodo_inicio?: string | null,
 };
 
 /**  Assinatura de quem está logado (lida do servidor: `my_plan`). */
 export type Plan_Serialize = {
-	/**  Comunidade e backup liberados. */
+	/**  Comunidade, backup e IA na nuvem liberados. */
 	active: boolean,
+	/**  Selo: escudeiro | ancestral. */
 	plan: string | null,
-	/**  active | trialing | past_due | canceled */
+	/**  Plano comprado: escudeiro_mensal | escudeiro_anual | ancestral. */
+	plan_id: string | null,
+	/**  trial | active | grace | canceled | expired */
 	status: string | null,
-	/**  ISO 8601, fim do período pago. */
+	/**  ISO 8601, fim do período pago (ou do teste grátis). */
 	current_period_end: string | null,
+	trial: boolean,
+	/**  Selo de fundador (permanente). */
+	fundador: boolean,
+	/**  Moedas disponíveis (saldo − reservas abertas). */
+	saldo_moedas: number,
+	/**  Cancelou: o acesso vai até `current_period_end` e não cobra de novo. */
+	cancela_no_fim: boolean,
+	/**  Anual/fundador (Pix ou cartão, sem cobrança automática): o app lembra de renovar. */
+	pagamento_unico: boolean,
+	/**  Plano da renovação (o fundador renova como escudeiro_anual). */
+	renova_como: string | null,
+	/**  A pessoa ainda pode ativar o teste grátis (uma vez por conta). */
+	trial_disponivel: boolean,
+	/**  Moedas que o período atual dá (barra de uso: gastas = isto − saldo). */
+	moedas_periodo: number,
+	/**  ISO 8601: quando o período atual começou. */
+	periodo_inicio: string | null,
 };
 
 export type PlannerEvent = PlannerEvent_Serialize | PlannerEvent_Deserialize;
@@ -1162,7 +1377,7 @@ export type Profile_Serialize = {
 	onboarded: boolean,
 };
 
-export type Provider = "ollama" | "claude" | "chatgpt" | "gemini" | "openai" | "grok" | "deepseek" | "glm" | "custom";
+export type Provider = "ollama" | "claude" | "chatgpt" | "gemini" | "openai" | "grok" | "deepseek" | "glm" | "custom" | "grifo";
 
 /**  C/E (Cebraspe) ou múltipla escolha A–E. */
 export type QuestionFormat = "ce" | "ae";
@@ -1229,6 +1444,35 @@ export type QuickLogResult_Serialize = {
 	mission_xp: number,
 };
 
+/**  O que o app sabe antes de restaurar (a tela pede confirmação quando há aviso). */
+export type RestoreCheck = RestoreCheck_Serialize | RestoreCheck_Deserialize;
+
+/**  O que o app sabe antes de restaurar (a tela pede confirmação quando há aviso). */
+export type RestoreCheck_Deserialize = {
+	name: string,
+	device: string,
+	created_at?: string | null,
+	/**  Veio de outro PC: o banco deste PC vai ser substituído pelo daquele. */
+	other_device: boolean,
+	/**  O banco deste PC mudou depois desse backup: o que foi feito depois se perde. */
+	older_than_local: boolean,
+	/**  Esquema mais novo que o deste app: não dá para restaurar sem atualizar. */
+	newer_schema: boolean,
+};
+
+/**  O que o app sabe antes de restaurar (a tela pede confirmação quando há aviso). */
+export type RestoreCheck_Serialize = {
+	name: string,
+	device: string,
+	created_at: string | null,
+	/**  Veio de outro PC: o banco deste PC vai ser substituído pelo daquele. */
+	other_device: boolean,
+	/**  O banco deste PC mudou depois desse backup: o que foi feito depois se perde. */
+	older_than_local: boolean,
+	/**  Esquema mais novo que o deste app: não dá para restaurar sem atualizar. */
+	newer_schema: boolean,
+};
+
 export type ReviewItem = {
 	id: number,
 	topic_id: number,
@@ -1239,12 +1483,40 @@ export type ReviewItem = {
 };
 
 /**
- *  Escolha do usuário em Configurações → IA. `Auto` = Ollama, e Claude se o Ollama estiver fora do ar.
- *  Gemini/GPT/Grok usam a chave de API da pessoa.
+ *  Escolha do usuário em Configurações → IA. `Auto` = Ollama (com placa de vídeo e no ar), senão o
+ *  Claude ou o ChatGPT da pessoa, senão a nuvem do Grifo (só com plano ativo).
+ *  Gemini/GPT/Grok/… usam a chave de API da pessoa.
  */
 export type Route = "auto" | "ollama" | "claude" | 
 /**  ChatGPT pela assinatura (login com a conta, sem chave). */
-"chatgpt" | "gemini" | "openai" | "grok" | "deepseek" | "glm" | "custom";
+"chatgpt" | "gemini" | "openai" | "grok" | "deepseek" | "glm" | "custom" | 
+/**  IA na nuvem do Grifo (conta Grifo Quest Cloud, cobra moedas). */
+"grifo";
+
+/**  Verificação em duas etapas (TOTP: Google Authenticator, Microsoft Authenticator, 2FAS…). */
+export type Security = Security_Serialize | Security_Deserialize;
+
+/**  Verificação em duas etapas (TOTP: Google Authenticator, Microsoft Authenticator, 2FAS…). */
+export type Security_Deserialize = {
+	/**  Tem um autenticador confirmado. */
+	enrolled: boolean,
+	factor_id?: string | null,
+	/**  Esta sessão já passou pelo código do autenticador (aal2). */
+	verified: boolean,
+	/**  Tem autenticador mas esta sessão ainda não confirmou o código: o app pede antes de seguir. */
+	needs_code: boolean,
+};
+
+/**  Verificação em duas etapas (TOTP: Google Authenticator, Microsoft Authenticator, 2FAS…). */
+export type Security_Serialize = {
+	/**  Tem um autenticador confirmado. */
+	enrolled: boolean,
+	factor_id: string | null,
+	/**  Esta sessão já passou pelo código do autenticador (aal2). */
+	verified: boolean,
+	/**  Tem autenticador mas esta sessão ainda não confirmou o código: o app pede antes de seguir. */
+	needs_code: boolean,
+};
 
 export type SessionInfo = SessionInfo_Serialize | SessionInfo_Deserialize;
 
@@ -1490,7 +1762,11 @@ export type UiKey = "theme" | "home_layout" | "sound" | "sidebar_collapsed" | "w
 /**  Ids dos avisos do dev já vistos (JSON) */
 "seen_announcements" | 
 /**  Pomodoro: layout do relógio, sons e tela cheia (JSON, `src/lib/pomodoro.ts`) */
-"pomodoro_view";
+"pomodoro_view" | 
+/**  Nível da IA na nuvem do Grifo: "economico" (padrão) ou "caprichado" */
+"cloud_model" | 
+/**  Boas-vindas do beta (oferta do teste grátis) já vista: "on" */
+"beta_welcome";
 
 export type UpdateInfo = UpdateInfo_Serialize | UpdateInfo_Deserialize;
 

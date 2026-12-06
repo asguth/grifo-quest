@@ -13,6 +13,7 @@ mod domain;
 mod error;
 mod gpu;
 mod grifo;
+mod grifo_cloud;
 mod ollama;
 mod settings;
 mod sys;
@@ -29,20 +30,35 @@ type SetupResult = Result<(), Box<dyn std::error::Error>>;
 fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
     use commands::{account, classroom, community, config, diary, integrations, log, material, planner, study, subjects, timer, tutor, updater, voice, window, world};
     tauri_specta::Builder::<tauri::Wry>::new()
-        .events(collect_events![classroom::ClassEvent, material::GrifoEvent, sys::IntegrationEvent, planner::PlannerEvent, timer::TimerTick, study::StudyEvent, window::NavigateTo, voice::VoiceLevel, updater::UpdateReady, tutor::TutorToken])
+        .events(collect_events![classroom::ClassEvent, material::GrifoEvent, sys::IntegrationEvent, planner::PlannerEvent, timer::TimerTick, study::StudyEvent, window::NavigateTo, voice::VoiceLevel, updater::UpdateReady, tutor::TutorToken, grifo_cloud::CloudAiNotice, grifo_cloud::CloudCoins])
         .commands(collect_commands![
         account::account_status,
         account::account_send_code,
         account::account_verify_code,
         account::account_sign_in_password,
+        account::account_sign_in_google,
+        account::account_sign_up_password,
         account::account_access,
         account::account_sign_out,
         account::account_plan,
         account::cloud_backups,
         account::cloud_backup_now,
         account::cloud_restore,
+        account::cloud_restore_check,
         account::cloud_delete_backup,
         account::announcements,
+        account::handle_available,
+        account::announcement_seen,
+        account::cloud_offer,
+        account::cloud_ai_info,
+        account::coin_history,
+        account::account_resend_signup,
+        account::account_security,
+        account::account_mfa_enroll,
+        account::account_mfa_verify,
+        account::account_mfa_disable,
+        account::account_export,
+        account::account_delete,
         community::daily_question_draft,
         subjects::list_subjects,
         subjects::create_subject,
@@ -283,6 +299,7 @@ fn setup(app: &mut tauri::App) -> SetupResult {
     commands::world::spawn_news_refresher(app.handle().clone());
     commands::updater::spawn_update_checker(app.handle().clone());
     cloud_backup::spawn_auto(app.handle().clone());
+    account::spawn_presence(app.handle().clone());
     Ok(())
 }
 

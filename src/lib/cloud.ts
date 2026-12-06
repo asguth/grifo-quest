@@ -67,6 +67,44 @@ export async function rest<T>(path: string, init: Init = {}): Promise<T> {
   return (text ? JSON.parse(text) : null) as T;
 }
 
+/** Erro de uma Edge Function: `message` = texto para a pessoa, `code` = o `erro` do servidor. */
+export class FunctionError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+/** Chama uma Edge Function do Grifo Quest Cloud (`checkout`, `cancel`…). Erro do servidor vem como
+ *  `{erro, mensagem}`: vira `FunctionError` (a mensagem é o texto do erro). */
+export async function callFunction<T>(name: string, body: unknown): Promise<T> {
+  const a = await access();
+  let res: Response;
+  try {
+    res = await fetch(`${a.url}/functions/v1/${name}`, {
+      method: "POST",
+      headers: { apikey: a.key, Authorization: `Bearer ${a.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("Sem conexão com a nuvem do Grifo.");
+  }
+  const text = await res.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    // resposta sem JSON (gateway fora do ar)
+  }
+  if (!res.ok) {
+    const obj = data && typeof data === "object" ? (data as { erro?: unknown; mensagem?: unknown }) : {};
+    const msg = typeof obj.mensagem === "string" ? obj.mensagem : `Nuvem (${res.status})`;
+    throw new FunctionError(typeof obj.erro === "string" ? obj.erro : `http_${res.status}`, msg);
+  }
+  return data as T;
+}
+
 /** Envia uma imagem nova ao bucket público `media` e devolve o endereço público. */
 export async function uploadImage(path: string, image: Blob): Promise<string> {
   const a = await access();

@@ -11,6 +11,9 @@ import { spring } from "@/lib/motion";
 import { getFlag, saveFlag } from "@/lib/prefs";
 import { clock, timerFraction, timerLabel, timerSeconds, useTimer } from "@/lib/timer";
 import { sfx } from "@/lib/sound";
+import { usageOf } from "@/lib/usage";
+import { trialDays, useOffer } from "@/lib/plans";
+import { UsageBar, UsagePopover } from "./UsagePopover";
 import { cn, warn } from "@/lib/utils";
 import { badgeOf, visibleSlots, type Navigate, type SlotId } from "./nav";
 import { UpdateButton } from "./UpdateButton";
@@ -61,7 +64,7 @@ export function Sidebar({ slot, go, account }: { slot: SlotId; go: Navigate; acc
 
       <AccountChip account={account} collapsed={collapsed} go={go} />
 
-      {visibleSlots(account.community).map((s) => {
+      {visibleSlots(account.available, account.admin).map((s) => {
         const active = slot === s.id;
         const badge = badgeBySlot[s.id] ?? 0;
         const Icon = s.icon;
@@ -99,7 +102,8 @@ export function Sidebar({ slot, go, account }: { slot: SlotId; go: Navigate; acc
                   exit={{ scale: 0 }}
                   className={cn(
                     "tabular relative grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10px] font-semibold",
-                    active ? "bg-primary-foreground text-primary" : "bg-destructive text-white",
+                    // notícia não lida não é urgência: contador neutro; vermelho só para o que vence (estudo)
+                    active ? "bg-primary-foreground text-primary" : s.id === "mundo" ? "bg-secondary text-foreground" : "bg-destructive text-white",
                     collapsed && "absolute top-1 right-1 h-4 min-w-4",
                   )}
                 >
@@ -190,6 +194,7 @@ export function Sidebar({ slot, go, account }: { slot: SlotId; go: Navigate; acc
 
 /** Quem está logado: nome, foto e plano. Leva à Configurações → Conta. */
 function AccountChip({ account, collapsed, go }: { account: Account; collapsed: boolean; go: Navigate }) {
+  const offer = useOffer();
   if (!account.available) return null;
   const tier = tierOf(account.plan);
   const openAccount = () => {
@@ -198,21 +203,29 @@ function AccountChip({ account, collapsed, go }: { account: Account; collapsed: 
   };
   // sem login, nada no menu: quem não assina não é incomodado (a conta fica em Configurações → Conta)
   if (!account.signedIn) return null;
+  const usage = usageOf(account);
+  const label = account.trial ? "Teste grátis" : tier ? tier.name : account.cloud ? "Cloud ativo" : "Conta grátis";
   return (
-    <button
-      onClick={openAccount}
-      title={collapsed ? account.name : account.email}
-      className={cn("mb-3 flex items-center gap-2.5 rounded-xl bg-secondary/60 p-1.5 text-left hover:bg-secondary", collapsed && "justify-center")}
-    >
-      <PersonPhoto p={{ id: account.id, display_name: account.name, photo_url: account.photo }} size={36} />
-      {!collapsed && (
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{account.name}</span>
-          <span className="block truncate text-[11px]" style={tier ? { color: tier.tone.fg } : undefined}>
-            {tier ? tier.name : account.community ? "Cloud ativo" : "sem assinatura"}
+    <UsagePopover account={account} openAccount={openAccount}>
+      <button
+        title={collapsed ? account.name : undefined}
+        aria-label="Conta e uso de moedas"
+        className={cn("mb-3 flex w-full items-center gap-2.5 rounded-xl bg-secondary/60 p-1.5 text-left hover:bg-secondary", collapsed && "justify-center")}
+      >
+        <PersonPhoto p={{ id: account.id, display_name: account.name, photo_url: account.photo }} size={36} />
+        {!collapsed && (
+          <span className="min-w-0 flex-1 space-y-1 pr-1">
+            <span className="block truncate text-sm font-medium leading-tight">{account.name}</span>
+            <span className="flex items-baseline justify-between gap-2 text-[11px] leading-tight">
+              <span className="truncate" style={tier && !account.trial ? { color: tier.tone.fg } : undefined}>
+                {label}
+              </span>
+              {usage && <span className="tabular shrink-0 text-muted-foreground">{usage.pct}%</span>}
+            </span>
+            {usage ? <UsageBar usage={usage} /> : account.trialAvailable && <span className="block text-[11px] text-primary">Ativar {offer ? trialDays(offer) : "teste grátis"}</span>}
           </span>
-        </span>
-      )}
-    </button>
+        )}
+      </button>
+    </UsagePopover>
   );
 }
