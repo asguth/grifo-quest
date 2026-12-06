@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BookOpenText, Check, Pencil, Plus, Trash2 } from "lucide-react";
+import { BookOpenText, CalendarDays, Check, ListChecks, Pencil, Plus, Trash2 } from "lucide-react";
 import { MascotEmpty } from "@/components/MascotEmpty";
 import { Skeleton } from "@/components/motion";
 import { ProgressBar } from "@/components/Progress";
@@ -18,8 +18,40 @@ import { itemIn, listIn, spring } from "@/lib/motion";
 import { sfx } from "@/lib/sound";
 import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { confirmAction } from "@/components/ConfirmDialog";
+import { SectionTabs } from "@/components/SectionTabs";
+import { ExamList } from "@/features/world/exams";
+import { useAppEvent } from "@/lib/bus";
+import { getSubjectsTab, setSubjectsTab, type SubjectsTab } from "./tabRequest";
 
+/** Matérias = o seu concurso: o edital (matérias e tópicos) e as datas de prova (antes no Mundo). */
 export default function SubjectsScreen() {
+  const [tab, setTabState] = useState<SubjectsTab>(getSubjectsTab);
+  const setTab = (t: SubjectsTab) => {
+    setSubjectsTab(t);
+    setTabState(t);
+  };
+  useAppEvent("subjectsTab", (t) => {
+    if (t === "edital" || t === "provas") setTabState(t);
+  });
+  return (
+    <div className="space-y-5">
+      <h1 className="retro text-sm text-primary">Matérias</h1>
+      <SectionTabs
+        label="Seções de Matérias"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "edital", label: "Edital verticalizado", icon: ListChecks },
+          { id: "provas", label: "Provas", icon: CalendarDays },
+        ]}
+      />
+      {tab === "edital" ? <Edital /> : <ExamList />}
+    </div>
+  );
+}
+
+function Edital() {
   const [subjects, setSubjects] = useState<Subject[] | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [editor, setEditor] = useState<{ id: number | null; form: SubjectInput } | null>(null);
@@ -51,7 +83,7 @@ export default function SubjectsScreen() {
   }
 
   async function remove(s: Subject) {
-    if (!window.confirm(`Apagar "${s.name}" com todos os tópicos e lançamentos?`)) return;
+    if (!(await confirmAction(`Apagar "${s.name}" com todos os tópicos e lançamentos?`))) return;
     await commands.deleteSubject(s.id).catch(toastError);
     await reload();
   }
@@ -73,7 +105,6 @@ export default function SubjectsScreen() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-end gap-4">
         <div className="min-w-0 flex-1 space-y-2">
-          <h1 className="retro text-sm text-primary">Edital verticalizado</h1>
           {topics > 0 && (
             <div className="flex max-w-md items-center gap-3">
               <ProgressBar value={overall} className="flex-1" />
@@ -211,7 +242,7 @@ function TopicsPanel({ subject, onChange }: { subject: Subject; onChange: () => 
   }
 
   async function removeTopic(t: Topic) {
-    if (!window.confirm(`Apagar o tópico "${t.name}" com materiais e questões dele?`)) return;
+    if (!(await confirmAction(`Apagar o tópico "${t.name}" com materiais e questões dele?`))) return;
     try {
       await commands.deleteTopic(t.id);
       await reload();

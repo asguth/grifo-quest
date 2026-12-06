@@ -3,11 +3,13 @@ import { AnimatePresence, motion } from "motion/react";
 import { LevelUpOverlay } from "@/components/LevelUp";
 import { AnnouncementPopup } from "./Announcement";
 import { CloudNoticeHost } from "./CloudNotice";
+import { AiConsentHost } from "./AiConsentHost";
 import { TermsGate } from "./TermsGate";
 import { LegalHost } from "./LegalHost";
 import { SignInHost } from "./SignInHost";
 import { BetaWelcome } from "./BetaWelcome";
 import { SignupGate } from "./SignupGate";
+import { MfaGate } from "./MfaGate";
 import { requireSignIn } from "@/lib/signin";
 import { CropHost } from "@/components/ImageCropper";
 import { ExternalLinkHost } from "@/components/ExternalLink";
@@ -25,6 +27,7 @@ import { toSlot, visibleSlots, type SlotId } from "./nav";
 import { Sidebar } from "./Sidebar";
 import { Tour } from "./Tour";
 import { PageTransition, ScreenSkeleton } from "./transitions";
+import { ConfirmHost } from "@/components/ConfirmDialog";
 
 // Cada tela num chunk próprio: a janela abre rápido e só baixa o que for usado.
 const DiaryScreen = lazy(() => import("@/features/diary/DiaryScreen"));
@@ -214,12 +217,15 @@ export default function App() {
       <LevelUpOverlay />
       <AnnouncementPopup />
       <CloudNoticeHost />
+      <AiConsentHost />
       <LegalHost />
       <SignInHost />
       <BetaWelcome />
+      <MfaGate signedIn={account.signedIn} userId={account.id} />
       <SignupGate signedIn={account.signedIn} userId={account.id} />
       <CropHost />
       <ExternalLinkHost />
+      <ConfirmHost />
       {tour && (
         <Tour
           go={setSlot}

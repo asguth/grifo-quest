@@ -75,7 +75,12 @@ export function AnnouncementPopup() {
   // conta que recebeu (uma vez por conta ou aparelho; o servidor ignora repetidos)
   const currentId = current?.id;
   useEffect(() => {
-    if (currentId) commands.announcementSeen(currentId, deviceId()).catch((e) => warn("contar aviso visto", e));
+    // só conta quem tem conta (sem conta, nada sai do aparelho)
+    if (currentId)
+      commands
+        .accountStatus()
+        .then((s) => (s.signed_in ? commands.announcementSeen(currentId, deviceId()) : undefined))
+        .catch((e) => warn("contar aviso visto", e));
   }, [currentId]);
 
   function close() {

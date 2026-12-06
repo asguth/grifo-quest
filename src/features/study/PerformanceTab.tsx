@@ -8,17 +8,20 @@ import { toastError } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { commands, type Performance, type SubjectPerf } from "@/lib/bindings";
 import { isoDay, lastDays, shortDay } from "@/lib/dates";
-import { accBg, accTone, duration, formatDate, parseUtc, pct, shortDate } from "@/lib/format";
+import { ACC_LEGEND, accBg, accTone, duration, formatDate, parseUtc, pct, shortDate } from "@/lib/format";
 import { itemIn, listIn, spring } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { type Start } from "./shared";
 
 const ratio = (c: number, t: number) => (t > 0 ? c / t : null);
 
-/** Peso × o que você ainda erra: onde está a maior fatia de pontos que a prova pode tirar de você. */
+/** Acerto de 30 dias; sem resposta no período, o de sempre. `null` = nunca respondeu. */
+const accOf = (s: SubjectPerf) => ratio(s.correct_30, s.answered_30) ?? ratio(s.correct, s.answered);
+
+/** Peso × o que você ainda erra: onde está a maior fatia de pontos que a prova pode tirar de você.
+ *  Só para matéria com respostas: risco sem dado seria inventado (antes contava 50%). */
 function risk(s: SubjectPerf) {
-  const acc = ratio(s.correct_30, s.answered_30) ?? ratio(s.correct, s.answered);
-  return (s.weight ?? 1) * (1 - (acc ?? 0.5)); // sem dados conta como 50%: não some do radar
+  return (s.weight ?? 1) * (1 - (accOf(s) ?? 0));
 }
 
 /** Data local (dd/mm) de um datetime UTC do SQLite. */
@@ -34,7 +37,9 @@ export function PerformanceTab({ start }: { start: Start }) {
   const correct30 = p.subjects.reduce((n, s) => n + s.correct_30, 0);
   const minutes30 = p.subjects.reduce((n, s) => n + (s.minutes_30 ?? 0), 0);
   const last = p.simulados[0];
-  const ranked = [...p.subjects].filter((s) => (s.weight ?? 1) > 0).sort((a, b) => risk(b) - risk(a));
+  const weighted = p.subjects.filter((s) => (s.weight ?? 1) > 0);
+  const ranked = weighted.filter((s) => accOf(s) !== null).sort((a, b) => risk(b) - risk(a));
+  const untrained = weighted.filter((s) => accOf(s) === null);
   const totalRisk = ranked.reduce((n, s) => n + risk(s), 0) || 1;
 
   if (p.subjects.length === 0) {
@@ -57,17 +62,18 @@ export function PerformanceTab({ start }: { start: Start }) {
             <h2 className="font-semibold">Onde você mais perde pontos</h2>
           </header>
           <p className="text-xs text-muted-foreground">Peso da matéria × quanto você ainda erra. A barra é a fatia dos pontos em risco na prova.</p>
+          {ranked.length === 0 && <p className="text-sm text-muted-foreground">Responda questões de pelo menos uma matéria para ver onde estão os pontos em risco.</p>}
           <ul className="space-y-2.5">
             {ranked.slice(0, 5).map((s, i) => {
               const share = risk(s) / totalRisk;
-              const acc = ratio(s.correct_30, s.answered_30) ?? ratio(s.correct, s.answered);
+              const acc = accOf(s);
               return (
                 <li key={s.id} className="group space-y-1">
                   <div className="flex items-center gap-2 text-sm">
                     <span className="tabular w-4 text-xs text-muted-foreground">{i + 1}</span>
                     <span className="size-2 shrink-0 rounded-full" style={{ background: s.color }} />
                     <span className="min-w-0 flex-1 truncate font-medium">{s.name}</span>
-                    <span className={cn("tabular text-xs", accTone(acc))}>{acc === null ? "sem dados" : `${pct(acc)} acerto`}</span>
+                    <span className={cn("tabular text-xs", accTone(acc))}>{pct(acc)} acerto</span>
                     <Button size="sm" variant="ghost" className="h-7 opacity-60 group-hover:opacity-100" onClick={() => void start("topico", { subject: s.id, n: 15 })}>
                       <Play /> Treinar
                     </Button>
@@ -77,6 +83,14 @@ export function PerformanceTab({ start }: { start: Start }) {
               );
             })}
           </ul>
+          {untrained.length > 0 && (
+            <p className="border-t border-border/60 pt-3 text-xs text-muted-foreground">
+              {untrained.length === 1 ? "1 matéria ainda sem questões" : `${untrained.length} matérias ainda sem questões`}: sem respostas, não dá para medir o risco.{" "}
+              <button className="font-medium text-foreground underline-offset-2 hover:underline" onClick={() => void start("topico", { subject: untrained[0].id, n: 15 })}>
+                Começar por {untrained[0].name}
+              </button>
+            </p>
+          )}
         </section>
 
         <Daily daily={p.daily} />
@@ -113,7 +127,7 @@ export function PerformanceTab({ start }: { start: Start }) {
                   <td className="tabular py-2 text-right">{s.answered_30 || <span className="text-muted-foreground">0</span>}</td>
                   <td className="py-2 pl-4">
                     <span className="flex items-center gap-2">
-                      <ProgressBar value={acc ?? 0} className="h-1.5 flex-1" color={s.color} />
+                      <ProgressBar value={acc ?? 0} className="h-1.5 flex-1" tone={acc === null ? "bg-secondary" : accBg(acc)} />
                       <span className={cn("tabular w-10 text-right text-xs font-semibold", accTone(acc))}>{pct(acc)}</span>
                     </span>
                   </td>
@@ -147,9 +161,9 @@ export function PerformanceTab({ start }: { start: Start }) {
               const a = ratio(s.correct, s.total) ?? 0;
               return (
                 <div key={s.id} className="flex h-full flex-1 flex-col items-center justify-end gap-1" title={`${localDay(s.started_at)}: ${s.correct}/${s.total} em ${Math.round(s.seconds / 60)} min`}>
-                  <span className={cn("tabular text-[10px] font-semibold", accTone(a))}>{Math.round(a * 100)}</span>
+                  <span className={cn("tabular text-[11px] font-semibold", accTone(a))}>{Math.round(a * 100)}%</span>
                   <motion.div className={cn("w-full max-w-10 rounded-t-md", accBg(a))} initial={{ height: 0 }} animate={{ height: `${a * 80}%` }} transition={spring.soft} />
-                  <span className="text-[10px] text-muted-foreground">{localDay(s.started_at)}</span>
+                  <span className="text-[11px] text-muted-foreground">{localDay(s.started_at)}</span>
                 </div>
               );
             })}
@@ -175,7 +189,13 @@ function Daily({ daily }: { daily: Performance["daily"] }) {
   return (
     <section className="space-y-3 rounded-2xl border border-border bg-card p-5">
       <h2 className="font-semibold">Questões por dia</h2>
-      <div className="flex h-36 items-end gap-[3px]" role="img" aria-label="Questões respondidas por dia nos últimos 30 dias">
+      <div className="flex gap-2">
+      {/* eixo mínimo: o máximo e o zero, para a altura da barra ter escala */}
+      <div className="tabular flex h-36 flex-col justify-between text-right text-[11px] text-muted-foreground" aria-hidden>
+        <span>{max}</span>
+        <span>0</span>
+      </div>
+      <div className="flex h-36 flex-1 items-end gap-[3px] border-b border-border" role="img" aria-label={`Questões respondidas por dia nos últimos 30 dias (máximo ${max} num dia)`}>
         {days.map((d) => {
           const k = isoDay(d);
           const x = by.get(k);
@@ -192,11 +212,21 @@ function Daily({ daily }: { daily: Performance["daily"] }) {
           );
         })}
       </div>
-      <div className="flex justify-between text-[10px] text-muted-foreground">
+      </div>
+      <div className="flex justify-between pl-6 text-[11px] text-muted-foreground">
         <span>{shortDay(days[0])} {shortDate(isoDay(days[0]))}</span>
         <span>hoje</span>
       </div>
-      <p className="text-[11px] text-muted-foreground">Cor = acerto do dia (verde ≥ 80%, âmbar ≥ 60%). Conta as do app e as lançadas pelo lançamento rápido.</p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+        <span>Cor = acerto do dia:</span>
+        {ACC_LEGEND.map((l) => (
+          <span key={l.label} className="inline-flex items-center gap-1">
+            <span className="size-2 rounded-sm" style={{ background: l.fill }} />
+            {l.label}
+          </span>
+        ))}
+      </div>
+      <p className="text-[11px] text-muted-foreground">Conta as do app e as do lançamento rápido.</p>
     </section>
   );
 }

@@ -196,7 +196,7 @@ function Home({
                 Faltam <span className="text-primary">{left}</span> questões
               </>
             ) : (
-              "Meta do dia batida! 🎉"
+              "Meta do dia batida!"
             )}
           </h1>
           <p className="text-sm text-muted-foreground">

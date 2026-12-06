@@ -183,7 +183,7 @@ export function EditProfile({ profile, onSaved, onCancel }: { profile: Profile; 
             title="Compartilhar meus estudos"
             text="Cada sessão de questões vira uma publicação para os amigos, e você entra na liga da semana."
           />
-          <Toggle checked={shareExam} onChange={setShareExam} title="Mostrar minha próxima prova" text="Usa a prova mais próxima de Mundo → Minhas provas." />
+          <Toggle checked={shareExam} onChange={setShareExam} title="Mostrar minha próxima prova" text="Usa a prova mais próxima de Matérias → Provas." />
         </section>
       </div>
 

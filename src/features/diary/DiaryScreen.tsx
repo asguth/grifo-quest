@@ -56,7 +56,7 @@ function Hero({ d, name, go }: { d: Dashboard; name: string; go: Navigate }) {
       <div className="relative min-w-60 flex-1 space-y-3">
         <p className="text-muted-foreground">
           {greeting(new Date().getHours())}
-          {name ? `, ${name}` : ""}! {d.missions.length === 0 ? "" : missionsLeft > 0 ? `${missionsLeft === 1 ? "Falta" : "Faltam"} ${plural(missionsLeft, "missão", "missões")} hoje.` : "Missões do dia concluídas. 🏆"}
+          {name ? `, ${name}` : ""}! {d.missions.length === 0 ? "" : missionsLeft > 0 ? `${missionsLeft === 1 ? "Falta" : "Faltam"} ${plural(missionsLeft, "missão", "missões")} hoje.` : "Missões do dia concluídas."}
         </p>
         <div className="flex items-baseline gap-3">
           <span className="retro text-lg text-primary">Nível {d.level.level}</span>

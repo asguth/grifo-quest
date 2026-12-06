@@ -244,7 +244,7 @@ export function Integrations({ setup = false }: { setup?: boolean }) {
             <h2 className="text-lg font-semibold">{anyAi ? "Sua IA está conectada" : "Conecte uma IA"}</h2>
             <p className="text-sm text-muted-foreground">
               Use a assinatura que você já tem. Sem chave, sem terminal: o navegador abre, você entra com a sua conta e pronto. Uma basta;
-              com as duas, você escolhe quem faz cada tarefa em Configurações → IA.
+              com as duas, você escolhe quem faz cada tarefa logo abaixo.
             </p>
           </div>
           <Button size="sm" variant="ghost" onClick={() => void check()} disabled={checking} aria-label="Verificar de novo">
@@ -400,7 +400,7 @@ export function Integrations({ setup = false }: { setup?: boolean }) {
             <div className="space-y-5 border-t border-border p-4">
               <div className="space-y-2">
                 <p className="text-sm text-muted-foreground">
-                  Cole a chave e escolha em Configurações → IA quem faz cada tarefa. A chave fica no Cofre de Credenciais do Windows.
+                  Cole a chave e escolha abaixo quem faz cada tarefa. A chave fica no Cofre de Credenciais do Windows.
                 </p>
                 <CloudKeys onChange={() => void check()} />
               </div>

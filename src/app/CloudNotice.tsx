@@ -38,6 +38,10 @@ export function CloudNoticeHost() {
           emit("terms");
           return;
         }
+        if (action.kind === "consentimento") {
+          emit("ai_consent");
+          return;
+        }
         if (action.kind === "economico") {
           setPref("cloud_model", "economico").then(
             () => toast("Pronto: a nuvem do Grifo agora usa o Econômico.", "success"),

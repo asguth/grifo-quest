@@ -102,7 +102,8 @@ export function Sidebar({ slot, go, account }: { slot: SlotId; go: Navigate; acc
                   exit={{ scale: 0 }}
                   className={cn(
                     "tabular relative grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[10px] font-semibold",
-                    active ? "bg-primary-foreground text-primary" : "bg-destructive text-white",
+                    // notícia não lida não é urgência: contador neutro; vermelho só para o que vence (estudo)
+                    active ? "bg-primary-foreground text-primary" : s.id === "mundo" ? "bg-secondary text-foreground" : "bg-destructive text-white",
                     collapsed && "absolute top-1 right-1 h-4 min-w-4",
                   )}
                 >

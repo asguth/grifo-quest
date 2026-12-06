@@ -41,3 +41,4 @@ keyring = { version = "3", features = ["windows-native"] }
 unicode-normalization = "0.1"
 uuid = { version = "1", features = ["v4"] }
 sha2 = "0.10"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }

@@ -1,6 +1,6 @@
 # Termos de Uso do Grifo Quest
 
-Versão **2026-11-30** · em vigor a partir de 30 de novembro de 2026
+Versão **2026-12-06** · em vigor a partir de 6 de dezembro de 2026
 
 > Rascunho escrito em linguagem simples. Trechos marcados com **[REVISAR]** dependem de decisão do
 > titular ou de revisão por advogado antes do lançamento pago.
@@ -21,6 +21,10 @@ O Grifo Quest é um app para Windows que organiza os estudos para concursos púb
 - A conta é só para quem tem **18 anos ou mais**. No cadastro (com e-mail ou com o Google) pedimos
   seu @ da comunidade, celular e data de nascimento, e esses dados precisam ser verdadeiros.
 - Você é responsável pela sua senha (ou pela sua conta Google) e pelo que publica na comunidade.
+  Recomendamos ligar a **verificação em duas etapas** (Configurações → Conta).
+- Você pode **excluir a conta** quando quiser, em Configurações → Conta → Meus dados. A assinatura
+  mensal é cancelada junto, e o que a conta tinha na nuvem é apagado (veja a Política de Privacidade).
+  Seus estudos no PC continuam.
 
 ## 3. Assinatura e teste grátis
 
@@ -41,6 +45,8 @@ O Grifo Quest é um app para Windows que organiza os estudos para concursos púb
 - **Direito de arrependimento:** em até **7 dias** da contratação (Código de Defesa do Consumidor,
   art. 49), você pode desistir e receber o valor pago de volta, pelo mesmo meio de pagamento, pedindo
   em contato@grifoquest.com.br. **[REVISAR: abatimento das moedas usadas no período?]**
+- Excluir a conta cancela a assinatura do mesmo jeito (sem reembolso automático do período em curso;
+  o arrependimento de 7 dias continua valendo).
 - Estorno ou contestação no cartão (chargeback) cancela a assinatura. As moedas ainda não usadas do
   período são zeradas.
 

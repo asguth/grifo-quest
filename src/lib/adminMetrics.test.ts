@@ -48,6 +48,8 @@ describe("séries da tela Admin", () => {
     expect(deltaLabel(-0.3, true)).toBe("−30%");
     expect(deltaLabel(null, true)).toBe("novo");
     expect(deltaLabel(null, false)).toBe("—");
+    expect(deltaLabel(-1, false, 1)).toBe("antes 1");
+    expect(deltaLabel(0.5, true, 10)).toBe("+50%");
   });
 
   it("calor da retenção e rótulo do dia", () => {

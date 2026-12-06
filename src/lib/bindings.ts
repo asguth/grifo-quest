@@ -37,6 +37,17 @@ export const commands = {
 	cloudAiInfo: (options?: InvokeOptions) => __TAURI_INVOKE<CloudAiInfo_Serialize>("cloud_ai_info", undefined, options),
 	/**  Últimos usos da IA na nuvem (Configurações → Conta). */
 	coinHistory: (options?: InvokeOptions) => __TAURI_INVOKE<CoinUse[]>("coin_history", undefined, options),
+	/**  Manda de novo o código de confirmação do cadastro. */
+	accountResendSignup: (email: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("account_resend_signup", { email }, options),
+	/**  Verificação em duas etapas desta conta e desta sessão. */
+	accountSecurity: (options?: InvokeOptions) => __TAURI_INVOKE<Security_Serialize>("account_security", undefined, options),
+	accountMfaEnroll: (options?: InvokeOptions) => __TAURI_INVOKE<MfaEnrollment>("account_mfa_enroll", undefined, options),
+	accountMfaVerify: (factorId: string, code: string, options?: InvokeOptions) => __TAURI_INVOKE<Security_Serialize>("account_mfa_verify", { factorId, code }, options),
+	accountMfaDisable: (factorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Security_Serialize>("account_mfa_disable", { factorId }, options),
+	/**  Baixa tudo o que a nuvem guarda da pessoa para `Downloads/grifo-quest-meus-dados-<data>.json`. */
+	accountExport: (options?: InvokeOptions) => __TAURI_INVOKE<string>("account_export", undefined, options),
+	/**  Exclui a conta na nuvem (pede "EXCLUIR"); os estudos no PC ficam. */
+	accountDelete: (confirm: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("account_delete", { confirm }, options),
 	dailyQuestionDraft: (theme: string, options?: InvokeOptions) => __TAURI_INVOKE<DailyDraft>("daily_question_draft", { theme }, options),
 	listSubjects: (options?: InvokeOptions) => __TAURI_INVOKE<Subject[]>("list_subjects", undefined, options),
 	createSubject: (input: SubjectInput, options?: InvokeOptions) => __TAURI_INVOKE<number>("create_subject", { input }, options),
@@ -281,6 +292,8 @@ export type AccountStatus_Deserialize = {
 	signed_in: boolean,
 	email?: string | null,
 	user_id?: string | null,
+	/**  Cadastro feito, falta o código que chegou no e-mail (`account_verify_code`). */
+	needs_code: boolean,
 };
 
 export type AccountStatus_Serialize = {
@@ -289,6 +302,8 @@ export type AccountStatus_Serialize = {
 	signed_in: boolean,
 	email: string | null,
 	user_id: string | null,
+	/**  Cadastro feito, falta o código que chegou no e-mail (`account_verify_code`). */
+	needs_code: boolean,
 };
 
 /**  Quem está logado (mostrado como "Conectado como …"). */
@@ -499,7 +514,7 @@ export type CloudAiInfo_Serialize = {
 
 /**  Erro da nuvem que pede uma ação da pessoa (o Grifinho avisa com botão). */
 export type CloudAiNotice = {
-	/**  sem_moedas | sem_plano | termos_pendentes | teto_diario | limite_taxa | ia_desligada | nao_autenticado */
+	/**  sem_moedas | sem_plano | termos_pendentes | consentimento_pendente | teto_diario | limite_taxa | ia_desligada | nao_autenticado */
 	code: string,
 	message: string,
 	level: CloudLevel,
@@ -1078,6 +1093,15 @@ export type McpTarget = "claude_code" | "claude_desktop" |
 /**  Codex CLI (ChatGPT pela assinatura); o app do Codex lê o mesmo `~/.codex/config.toml`. */
 "codex";
 
+/**  Autenticador novo esperando o primeiro código. */
+export type MfaEnrollment = {
+	factor_id: string,
+	/**  QR em SVG (data URI) para o app autenticador ler. */
+	qr_svg: string,
+	/**  O mesmo segredo para digitar à mão. */
+	secret: string,
+};
+
 export type Mission = {
 	id: number,
 	description: string,
@@ -1468,6 +1492,31 @@ export type Route = "auto" | "ollama" | "claude" |
 "chatgpt" | "gemini" | "openai" | "grok" | "deepseek" | "glm" | "custom" | 
 /**  IA na nuvem do Grifo (conta Grifo Quest Cloud, cobra moedas). */
 "grifo";
+
+/**  Verificação em duas etapas (TOTP: Google Authenticator, Microsoft Authenticator, 2FAS…). */
+export type Security = Security_Serialize | Security_Deserialize;
+
+/**  Verificação em duas etapas (TOTP: Google Authenticator, Microsoft Authenticator, 2FAS…). */
+export type Security_Deserialize = {
+	/**  Tem um autenticador confirmado. */
+	enrolled: boolean,
+	factor_id?: string | null,
+	/**  Esta sessão já passou pelo código do autenticador (aal2). */
+	verified: boolean,
+	/**  Tem autenticador mas esta sessão ainda não confirmou o código: o app pede antes de seguir. */
+	needs_code: boolean,
+};
+
+/**  Verificação em duas etapas (TOTP: Google Authenticator, Microsoft Authenticator, 2FAS…). */
+export type Security_Serialize = {
+	/**  Tem um autenticador confirmado. */
+	enrolled: boolean,
+	factor_id: string | null,
+	/**  Esta sessão já passou pelo código do autenticador (aal2). */
+	verified: boolean,
+	/**  Tem autenticador mas esta sessão ainda não confirmou o código: o app pede antes de seguir. */
+	needs_code: boolean,
+};
 
 export type SessionInfo = SessionInfo_Serialize | SessionInfo_Deserialize;
 

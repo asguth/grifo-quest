@@ -65,7 +65,16 @@ export function entryPlanLabel(o: Pick<CloudOffer, "planos">): string {
   return p ? `${p.nome} (${priceLabel(p)})` : "";
 }
 
+/** Pagamento único (anual/fundador) e o caminho antigo da mensal: URL do Mercado Pago no navegador. */
 export const startCheckout = (planId: string) => callFunction<{ url: string }>("checkout", { plan_id: planId });
+
+/** Mensal no cartão, sem conta no Mercado Pago: dados do formulário de cartão (chave pública, valor). */
+export type CardCheckout = { public_key: string; valor_centavos: number; email: string };
+export const prepareCard = (planId: string) => callFunction<CardCheckout>("checkout", { plan_id: planId, preparar: true });
+
+/** Cria a assinatura com o token do cartão (o número nunca passa pelo app nem pelo servidor). */
+export const subscribeWithCard = (planId: string, cardToken: string) =>
+  callFunction<{ ok: boolean; assinatura: string; status: string }>("checkout", { plan_id: planId, card_token_id: cardToken });
 
 export const CANCEL_REASONS: { id: string; label: string }[] = [
   { id: "caro", label: "Ficou caro" },

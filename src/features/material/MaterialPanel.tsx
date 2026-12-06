@@ -14,6 +14,7 @@ import { cn, errorMessage } from "@/lib/utils";
 import { FlashcardDeck } from "./FlashcardDeck";
 import { parseFlashcards } from "./flashcards";
 import { PAPER_DESK, paperDocument } from "./paper";
+import { confirmAction } from "@/components/ConfirmDialog";
 
 const PROVIDER_LABEL: Record<string, string> = { ollama: "Ollama", claude: "Claude", chatgpt: "ChatGPT", gemini: "Gemini", openai: "GPT", grok: "Grok", deepseek: "DeepSeek", glm: "GLM", custom: "Outra IA" };
 
@@ -80,7 +81,7 @@ export function MaterialPanel({ topicId, topicName }: { topicId: number; topicNa
   }
 
   async function remove(m: Material) {
-    if (!window.confirm(`Apagar este ${LABEL[m.kind].toLowerCase()}?`)) return;
+    if (!(await confirmAction(`Apagar este ${LABEL[m.kind].toLowerCase()}?`))) return;
     try {
       await commands.deleteMaterial(m.id);
       if (selected === m.id) setSelected(null);

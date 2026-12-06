@@ -37,7 +37,7 @@ impl CloudLevel {
 /// Erro da nuvem que pede uma ação da pessoa (o Grifinho avisa com botão).
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, tauri_specta::Event)]
 pub struct CloudAiNotice {
-    /// sem_moedas | sem_plano | termos_pendentes | teto_diario | limite_taxa | ia_desligada | nao_autenticado
+    /// sem_moedas | sem_plano | termos_pendentes | consentimento_pendente | teto_diario | limite_taxa | ia_desligada | nao_autenticado
     pub code: String,
     pub message: String,
     pub level: CloudLevel,
@@ -85,6 +85,7 @@ pub fn friendly(code: &str, server: Option<&str>) -> String {
         "sem_moedas" => "Suas moedas do mês acabaram.",
         "sem_plano" => "A IA na nuvem do Grifo é para quem assina ou está no teste grátis.",
         "termos_pendentes" => "Aceite os termos de uso e a política de privacidade para usar a IA na nuvem do Grifo.",
+        "consentimento_pendente" => "Para usar a IA na nuvem do Grifo, permita o envio dos textos ao Google Gemini (Configurações → IA).",
         "teto_diario" => "Limite de uso do dia atingido. Volta amanhã!",
         "limite_taxa" => "Muitos pedidos seguidos. Espere um minuto.",
         "ia_desligada" => "A IA na nuvem do Grifo está desligada no momento. Tente mais tarde ou use outra IA em Configurações → IA.",
@@ -175,7 +176,10 @@ pub async fn complete(app: &AppHandle, task: &str, messages: &[ollama::Msg<'_>],
             Ok(text)
         }
         Outcome::Fail { code, message } => {
-            if matches!(code.as_str(), "sem_moedas" | "sem_plano" | "termos_pendentes" | "teto_diario" | "limite_taxa" | "ia_desligada" | "nao_autenticado") {
+            if matches!(
+                code.as_str(),
+                "sem_moedas" | "sem_plano" | "termos_pendentes" | "consentimento_pendente" | "teto_diario" | "limite_taxa" | "ia_desligada" | "nao_autenticado"
+            ) {
                 notice(&code, &message);
             }
             Err(AppError::Invalid(message))

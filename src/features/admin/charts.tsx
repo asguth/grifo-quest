@@ -54,17 +54,18 @@ export function SignupsChart({ dias }: { dias: Day[] }) {
 }
 
 /** Uma medida por dia (moedas, custo, pedidos): uma série, cor primária. */
-export function DailyChart({ dias, field, label, format }: { dias: Day[]; field: "moedas" | "custo_usd" | "pedidos"; label: string; format?: (v: number) => string }) {
+/** `unit`: prefixo só da tooltip (o eixo leva o número puro; a unidade vai no subtítulo do cartão). */
+export function DailyChart({ dias, field, label, format, unit = "" }: { dias: Day[]; field: "moedas" | "custo_usd" | "pedidos"; label: string; format?: (v: number) => string; unit?: string }) {
   if (!dias.some((d) => d[field])) return <EmptyChart text="Nada no período." />;
   const data = dias.map((d) => ({ dia: dayLabel(d.dia), v: Number(d[field]) }));
   const fmt = format ?? ((v: number) => v.toLocaleString("pt-BR"));
   return (
     <ResponsiveContainer width="100%" height={180}>
-      <BarChart data={data} margin={{ top: 4, right: 4, left: -8, bottom: 0 }}>
+      <BarChart data={data} margin={{ top: 4, right: 4, left: 4, bottom: 0 }}>
         <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} vertical={false} />
         <XAxis dataKey="dia" interval="preserveStartEnd" minTickGap={16} {...axis} />
-        <YAxis width={48} tickFormatter={fmt} {...axis} />
-        <Tooltip {...tooltip} formatter={(v) => [fmt(Number(v)), label]} />
+        <YAxis width={60} tickFormatter={fmt} {...axis} />
+        <Tooltip {...tooltip} formatter={(v) => [unit + fmt(Number(v)), label]} />
         <Bar dataKey="v" name={label} fill={PRIMARY} radius={[4, 4, 0, 0]} maxBarSize={14} />
       </BarChart>
     </ResponsiveContainer>

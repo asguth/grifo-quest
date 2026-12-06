@@ -62,8 +62,8 @@ export default function AdminScreen() {
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Admin</h1>
+        <div className="space-y-2">
+          <h1 className="retro text-sm text-primary">Admin</h1>
           <p className="text-sm text-muted-foreground">Números do Grifo Quest Cloud. Só a sua conta vê esta tela.</p>
         </div>
         <Button variant="secondary" size="sm" onClick={() => setTick((t) => t + 1)}>
@@ -135,7 +135,7 @@ function Kpi({ label, value, hint, delta, positiveIsGood = true }: { label: stri
 
 function weekDelta(s: Series, key: "cadastros" | "testes" | "moedas" | "custo_usd" | "pedidos") {
   const w = weekCompare(s.dias, key);
-  return { value: w.last7, delta: { label: deltaLabel(w.delta, w.last7 > 0), up: w.delta === null ? null : w.delta > 0 ? true : w.delta < 0 ? false : null } };
+  return { value: w.last7, delta: { label: deltaLabel(w.delta, w.last7 > 0, key === "custo_usd" ? undefined : w.prev7), up: w.delta === null ? null : w.delta > 0 ? true : w.delta < 0 ? false : null } };
 }
 
 function Alerts({ m }: { m: AdminMetrics }) {
@@ -211,7 +211,7 @@ function AiTab({ m, s, onRecalc }: { m: AdminMetrics; s: Series; onRecalc: () =>
           <DailyChart dias={s.dias} field="moedas" label="Moedas" />
         </ChartCard>
         <ChartCard title="Custo de IA por dia" hint="US$, últimos 30 dias">
-          <DailyChart dias={s.dias} field="custo_usd" label="Custo" format={(v) => `$${v.toFixed(v < 1 ? 4 : 2)}`} />
+          <DailyChart dias={s.dias} field="custo_usd" label="Custo" unit="US$ " format={(v) => v.toLocaleString("pt-BR", v < 1 ? { maximumSignificantDigits: 2 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })} />
         </ChartCard>
         <ChartCard title="Margem do P90 por plano" hint="Custo de IA do usuário P90 ÷ preço líquido do plano (menos gateway e imposto)">
           <MarginChart data={m.margem_p90} limit={m.margem_alerta} names={PLAN_NAMES} />
@@ -320,7 +320,7 @@ function DownloadsTab() {
         <Kpi label="Downloads do instalador" value={total.toLocaleString("pt-BR")} hint="inclui atualizações automáticas" />
         <Kpi label="Releases" value={rows.length} />
       </div>
-      <ChartCard title="Downloads por release" hint="Barras verdes = beta (prerelease)">
+      <ChartCard title="Downloads por release" hint={rows.some((r) => r.prerelease) ? "Barras verdes = beta (prerelease)" : undefined}>
         <DownloadsChart rows={rows} />
       </ChartCard>
     </div>

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Crown, FlaskConical, Loader2, ShieldCheck, Sparkles } from "lucide-react";
 import { openLink } from "@/components/ExternalLink";
 import { toast, toastError } from "@/components/toast";
@@ -9,8 +9,10 @@ import type { Plan } from "@/lib/bindings";
 import { formatCoins } from "@/lib/cloudAi";
 import { formatDate } from "@/lib/format";
 import { useWindowFocus } from "@/lib/hooks";
-import { CANCEL_REASONS, cancelSubscription, planNote, priceLabel, startCheckout, trialDays, useOffer } from "@/lib/plans";
+import { FunctionError } from "@/lib/cloud";
+import { CANCEL_REASONS, cancelSubscription, planNote, prepareCard, priceLabel, startCheckout, trialDays, useOffer, type CardCheckout as CardOffer } from "@/lib/plans";
 import { requireSignIn } from "@/lib/signin";
+import { CardCheckout } from "./CardCheckout";
 import { startTrial } from "./TrialOffer";
 import { cn } from "@/lib/utils";
 
@@ -28,13 +30,20 @@ export function BetaNotice({ className }: { className?: string }) {
 
 /**
  * Teste grátis + planos à venda (números do servidor, também sem conta). Sem conta, os botões abrem o
- * login antes. "Assinar" abre o pagamento do Mercado Pago no navegador; quando a pessoa volta para o
- * app, `onChanged` reconfere o plano.
+ * login antes. "Assinar" no mensal abre o formulário de cartão aqui mesmo (`CardCheckout`, sem conta no
+ * Mercado Pago); pagamento único (ou servidor sem chave pública) abre o Mercado Pago no navegador e,
+ * quando a pessoa volta para o app, `onChanged` reconfere o plano.
  */
 export function PlanCards({ onChanged, highlight, signedIn = true, showTrial = false }: { onChanged: () => void; highlight?: string | null; signedIn?: boolean; showTrial?: boolean }) {
   const offer = useOffer();
   const [busy, setBusy] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
+  const [card, setCard] = useState<{ id: string; name: string; offer: CardOffer } | null>(null);
+  // assinou no cartão: o plano ativa quando o webhook da 1ª cobrança chega (segundos a minutos)
+  const subscribed = useCallback(() => {
+    onChanged();
+    for (const s of [15, 45, 120, 300]) window.setTimeout(onChanged, s * 1000);
+  }, [onChanged]);
   // voltou do navegador depois de pagar: o webhook já pode ter ativado
   useWindowFocus((focused) => {
     if (focused && waiting) {
@@ -51,10 +60,19 @@ export function PlanCards({ onChanged, highlight, signedIn = true, showTrial = f
     return ok;
   }
 
-  async function buy(id: string) {
+  async function buy(id: string, name: string, monthly: boolean) {
     if (!(await account("Entre ou crie sua conta para assinar."))) return;
     setBusy(id);
     try {
+      if (monthly) {
+        try {
+          setCard({ id, name, offer: await prepareCard(id) });
+          return;
+        } catch (e) {
+          // servidor ainda sem chave pública: segue pelo Mercado Pago no navegador
+          if (!(e instanceof FunctionError && e.code === "cartao_indisponivel")) throw e;
+        }
+      }
       const { url } = await startCheckout(id);
       await openLink(url);
       setWaiting(true);
@@ -116,13 +134,14 @@ export function PlanCards({ onChanged, highlight, signedIn = true, showTrial = f
               <p className="tabular text-xl font-semibold">{priceLabel(p)}</p>
               <p className="text-sm text-muted-foreground">{formatCoins(p.moedas_mes)} por mês de IA na nuvem e backup. A comunidade é grátis para todos.</p>
               <p className="text-xs text-muted-foreground">{planNote(p)}</p>
-              <Button className="mt-auto" variant={showTrial ? "secondary" : "default"} disabled={!!busy} onClick={() => void buy(p.id)}>
+              <Button className="mt-auto" variant={showTrial ? "secondary" : "default"} disabled={!!busy || !!card} onClick={() => void buy(p.id, p.nome, p.periodo === "mensal")}>
                 {busy === p.id && <Loader2 className="animate-spin" />} Assinar
               </Button>
             </div>
           );
         })}
       </div>
+      {card && <CardCheckout planId={card.id} planName={card.name} offer={card.offer} onDone={subscribed} onClose={() => setCard(null)} />}
       {plans.length > 0 && (
         <p className="flex items-start gap-2 text-xs text-muted-foreground">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />

@@ -56,7 +56,7 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
     commands.getPomodoroConfig().then(setPomo, (e) => warn("ler o pomodoro", e));
     commands.accountStatus().then(setCloud, (e) => {
       warn("ler a conta", e);
-      setCloud({ available: false, signed_in: false, email: null, user_id: null });
+      setCloud({ available: false, signed_in: false, email: null, user_id: null, needs_code: false });
     });
   }, []);
 

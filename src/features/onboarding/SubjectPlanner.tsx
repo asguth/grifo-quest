@@ -137,7 +137,7 @@ export function SubjectPlanner({ defaultRole = "", defaultBanca = "", onApplied 
                 )}
               >
                 <FileUp className="size-7 text-primary" />
-                <span className="font-medium">{fileName ? `📄 ${fileName}` : "Arraste o PDF do edital aqui ou clique para escolher"}</span>
+                <span className="font-medium">{fileName ? fileName : "Arraste o PDF do edital aqui ou clique para escolher"}</span>
                 <span className="text-xs text-muted-foreground">
                   {fileName ? `${text.length.toLocaleString("pt-BR")} caracteres lidos` : "O texto é lido no seu PC; a IA local acha o conteúdo programático."}
                 </span>

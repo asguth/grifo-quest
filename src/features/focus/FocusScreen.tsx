@@ -31,13 +31,14 @@ function phaseText(t: TimerView): { badge: string; line: string } {
 }
 
 /** O relógio no visual escolhido em Configurações → Pomodoro. */
-function Clock({ t, layout, big }: { t: TimerView; layout: PomodoroView["layout"]; big?: boolean }) {
+/** `idleSecs`: o que mostrar parado (o foco configurado no pomodoro; antes ficava 00:00, parecia zerado). */
+function Clock({ t, layout, big, idleSecs = 0 }: { t: TimerView; layout: PomodoroView["layout"]; big?: boolean; idleSecs?: number }) {
   const onBreak = t.mode === "pomodoro" && t.phase === "break";
   const paused = t.mode !== "idle" && t.paused;
   const tone = onBreak ? (t.mode === "pomodoro" && t.long_break ? "#0ea5e9" : "var(--accent)") : "var(--primary)";
   const text = phaseText(t);
   const frac = timerFraction(t);
-  const digits = clock(timerSeconds(t));
+  const digits = clock(t.mode === "idle" ? idleSecs : timerSeconds(t));
   const color = onBreak ? "text-success" : "text-primary";
   const badge = (
     <span className={cn("retro rounded-full px-2.5 py-1 text-[9px]", onBreak ? "bg-success/15 text-success" : "bg-primary/15 text-primary")}>{text.badge}</span>
@@ -153,11 +154,14 @@ export default function FocusScreen() {
   const [subjectId, setSubjectId] = useState<number | null>(null);
   const [today, setToday] = useState<PomodoroToday | null>(null);
   const [zen, setZen] = useState(false);
+  const [focusMin, setFocusMin] = useState(0);
   useTimerEffects(timer, view);
 
   useEffect(() => {
     commands.listSubjects().then(setSubjects, toastError);
+    commands.getPomodoroConfig().then((c) => setFocusMin(c.focus_min), toastError);
   }, []);
+  const idleSecs = mode === "pomodoro" ? focusMin * 60 : 0;
   const cycle = timer.mode === "pomodoro" ? timer.cycle : -1;
   useEffect(() => {
     commands.pomodoroToday().then(setToday, toastError);
@@ -229,7 +233,7 @@ export default function FocusScreen() {
       </div>
 
       <motion.div initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring.soft} className="flex flex-wrap items-center justify-center gap-6">
-        <Clock t={timer} layout={view.layout} />
+        <Clock t={timer} layout={view.layout} idleSecs={idleSecs} />
         {view.mascot && view.layout !== "minimo" && <Grifinho t={timer} />}
       </motion.div>
 
@@ -287,7 +291,7 @@ export default function FocusScreen() {
             <button onClick={() => setZen(false)} className="absolute top-5 right-5 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs text-muted-foreground hover:bg-secondary hover:text-foreground">
               <Minimize2 className="size-4" /> Sair (Esc)
             </button>
-            <Clock t={timer} layout={view.layout} big />
+            <Clock t={timer} layout={view.layout} big idleSecs={idleSecs} />
             {view.cycleDots && <CycleDots t={timer} />}
             {subjectName && <p className="text-muted-foreground">{subjectName}</p>}
             {controls}

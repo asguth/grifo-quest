@@ -3,7 +3,7 @@
 use sqlx::SqlitePool;
 use tauri::State;
 
-use crate::account::{self, AccountState, AccountStatus, Announcement, CloudAccess, Plan};
+use crate::account::{self, AccountState, AccountStatus, Announcement, CloudAccess, MfaEnrollment, Plan, Security};
 use crate::cloud_backup::{self, CloudBackup};
 use crate::error::AppResult;
 
@@ -139,4 +139,72 @@ pub async fn announcements() -> AppResult<Vec<Announcement>> {
 #[specta::specta]
 pub async fn cloud_delete_backup(state: State<'_, AccountState>, name: String) -> AppResult<()> {
     cloud_backup::delete(&state, &name).await
+}
+
+/// Manda de novo o código de confirmação do cadastro.
+#[tauri::command]
+#[specta::specta]
+pub async fn account_resend_signup(email: String) -> AppResult<()> {
+    AccountState::resend_signup(&email).await
+}
+
+/// Verificação em duas etapas desta conta e desta sessão.
+#[tauri::command]
+#[specta::specta]
+pub async fn account_security(state: State<'_, AccountState>) -> AppResult<Security> {
+    state.security().await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn account_mfa_enroll(state: State<'_, AccountState>) -> AppResult<MfaEnrollment> {
+    state.mfa_enroll().await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn account_mfa_verify(
+    state: State<'_, AccountState>,
+    factor_id: String,
+    code: String,
+) -> AppResult<Security> {
+    state.mfa_verify(&factor_id, &code).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn account_mfa_disable(
+    state: State<'_, AccountState>,
+    factor_id: String,
+) -> AppResult<Security> {
+    state.mfa_disable(&factor_id).await
+}
+
+/// Baixa tudo o que a nuvem guarda da pessoa para `Downloads/grifo-quest-meus-dados-<data>.json`.
+#[tauri::command]
+#[specta::specta]
+pub async fn account_export(
+    app: tauri::AppHandle,
+    state: State<'_, AccountState>,
+) -> AppResult<String> {
+    use tauri::Manager;
+    let data = state.export_data().await?;
+    let dir = app
+        .path()
+        .download_dir()
+        .map_err(|e| crate::error::AppError::Invalid(format!("Pasta Downloads: {e}")))?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or_default();
+    let path = dir.join(format!("grifo-quest-meus-dados-{stamp}.json"));
+    std::fs::write(&path, serde_json::to_vec_pretty(&data)?)?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
+/// Exclui a conta na nuvem (pede "EXCLUIR"); os estudos no PC ficam.
+#[tauri::command]
+#[specta::specta]
+pub async fn account_delete(state: State<'_, AccountState>, confirm: String) -> AppResult<()> {
+    state.delete_account(&confirm).await
 }

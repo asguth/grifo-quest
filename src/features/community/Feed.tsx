@@ -34,6 +34,7 @@ import {
   type FeedKind,
 } from "./api";
 import { Box, Composer, PersonLink, PersonPhoto, ReportButton, useAction, useLoad, type Open } from "./ui";
+import { confirmAction } from "@/components/ConfirmDialog";
 
 // ---- conselho do dia ------------------------------------------------------------------------
 
@@ -344,7 +345,9 @@ export function FeedCard({ item, me, open, feathered, onDeleted, startOpen }: { 
               size="xs"
               className="text-muted-foreground"
               onClick={() => {
-                if (window.confirm("Apagar esta publicação?")) void act(() => deleteItem(item.id)).then((ok) => ok && onDeleted());
+                void confirmAction("Apagar esta publicação?").then((yes) => {
+                  if (yes) void act(() => deleteItem(item.id)).then((ok) => ok && onDeleted());
+                });
               }}
             >
               <Trash2 /> Apagar
@@ -663,7 +666,9 @@ function Thread({ node: c, depth, ctx }: { node: Node; depth: number; ctx: Threa
             <button
               className="flex items-center gap-1 rounded-full px-2 py-1 hover:bg-secondary hover:text-destructive"
               onClick={() => {
-                if (window.confirm(hidden ? "Apagar o comentário e as respostas dele?" : "Apagar o comentário?")) ctx.remove(c.id);
+                void confirmAction(hidden ? "Apagar o comentário e as respostas dele?" : "Apagar o comentário?").then((yes) => {
+                  if (yes) ctx.remove(c.id);
+                });
               }}
             >
               <Trash2 className="size-3.5" /> Apagar

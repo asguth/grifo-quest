@@ -21,13 +21,13 @@ import { ago, feedColor, formatDate, hours, plural, shortDate } from "@/lib/form
 import { cn, errorMessage, warn } from "@/lib/utils";
 import { isDone } from "@/features/world/contests";
 import { heatGrid } from "./heatmap";
-import { requestWorldTab } from "@/features/world/tabRequest";
+import { requestSubjectsTab } from "@/features/subjects/tabRequest";
 
 export function Panel(props: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="flex h-full flex-col gap-3 overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-soft">
       <header className="flex items-center justify-between gap-2">
-        <h2 className="retro text-[11px] text-primary">{props.title}</h2>
+        <h2 className="retro text-[11px] text-foreground">{props.title}</h2>
         {props.action}
       </header>
       {props.children}
@@ -125,7 +125,7 @@ export function TodayWidget({ go }: { go: Navigate }) {
                 Faltam <span className="text-primary">{left}</span> de {h.daily_goal} questões
               </>
             ) : (
-              "Meta batida hoje! 🎉"
+              "Meta batida hoje!"
             )}
           </p>
           <ProgressBar value={frac} label="Meta do dia" />
@@ -210,8 +210,8 @@ export function CountdownWidget({ d, go }: { d: Dashboard; go: Navigate }) {
       action={
         <LinkButton
           onClick={() => {
-            requestWorldTab("exams");
-            go("mundo");
+            requestSubjectsTab("provas");
+            go("materias");
           }}
         >
           gerenciar
@@ -225,8 +225,8 @@ export function CountdownWidget({ d, go }: { d: Dashboard; go: Navigate }) {
             size="sm"
             variant="secondary"
             onClick={() => {
-              requestWorldTab("exams");
-              go("mundo");
+              requestSubjectsTab("provas");
+              go("materias");
             }}
           >
             Marcar a data da prova
@@ -400,7 +400,7 @@ export function ContestsWidget({ go }: { go: Navigate }) {
   useEffect(() => void commands.listContests().then((all) => setContests(all.filter((c) => !isDone(c.status))), (e) => warn("ler os concursos", e)), []);
   return (
     <Panel title="Concursos da sua área" action={<LinkButton onClick={() => go("mundo")}>rastreador</LinkButton>}>
-      {contests.length === 0 && <Empty>Defina sua área em Config e busque com o Claude em Mundo → Concursos.</Empty>}
+      {contests.length === 0 && <Empty>Defina sua área e busque com a IA em Mundo → Concursos.</Empty>}
       <ul className="space-y-2 text-sm">
         {contests.slice(0, 5).map((c) => (
           <li key={c.id}>

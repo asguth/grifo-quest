@@ -27,6 +27,7 @@ import { cn, errorMessage, warn } from "@/lib/utils";
 import { completeSignup, detailsProblems, parseBirth, passwordOk } from "@/lib/signup";
 import { DetailsFields, EMPTY_DETAILS, PasswordInput, PasswordMeter, TermsCheckbox, useHandleCheck, type DetailsDraft } from "./SignupFields";
 import { BetaNotice } from "./Plans";
+import { CodeInput, MyDataCard, TwoFactorCard } from "./AccountSecurity";
 
 /** Este build tem a nuvem? (a versão base responde que não e a aba Conta nem aparece) */
 export function useCloudAvailable(): boolean {
@@ -152,6 +153,13 @@ export function Account() {
 
       <CloudData active={!!plan?.active} checking={!plan && !planError} />
 
+      <TwoFactorCard />
+      <MyDataCard
+        onDeleted={() => {
+          accountChanged();
+          load().catch(toastError);
+        }}
+      />
 
     </div>
   );
@@ -350,6 +358,9 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
   const [busy, setBusy] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [waitingGoogle, setWaitingGoogle] = useState(false);
+  /** Conta criada, esperando o código que chegou no e-mail. */
+  const [pendingCode, setPendingCode] = useState<{ email: string; birth: string | null } | null>(null);
+  const [code, setCode] = useState("");
   const creating = mode === "criar";
   const handleState = useHandleCheck(creating ? details.handle : "");
   const problems = creating ? detailsProblems(details) : [];
@@ -400,18 +411,84 @@ export function SignIn({ onDone, bare }: { onDone: (s: AccountStatus) => void; b
       const s = await commands.accountSignUpPassword(email, password);
       setPassword("");
       setConfirm("");
-      forgetCloudAccess();
-      if (s.signed_in && birth) {
-        // se falhar aqui, a tela "Complete seu cadastro" pede de novo
-        await completeSignup({ handle: details.handle, phone: details.phone, birth, name: details.name }).catch((e) => warn("completar o cadastro", e));
+      if (s.needs_code) {
+        setPendingCode({ email: s.email ?? email, birth });
+        setCode("");
+        return;
       }
-      await finish(s, true);
+      await afterSignup(s, birth);
     } catch (e) {
       toastError(e);
     } finally {
       setBusy(false);
     }
   };
+
+  /** Conta nova logada: grava os dados do cadastro e o aceite dos termos. */
+  async function afterSignup(s: AccountStatus, birth: string | null) {
+    forgetCloudAccess();
+    if (s.signed_in && birth) {
+        // se falhar aqui, a tela "Complete seu cadastro" pede de novo
+      await completeSignup({ handle: details.handle, phone: details.phone, birth, name: details.name }).catch((e) => warn("completar o cadastro", e));
+    }
+    await finish(s, true);
+  }
+
+  const confirmCode = async () => {
+    if (!pendingCode) return;
+    setBusy(true);
+    try {
+      const s = await commands.accountVerifyCode(pendingCode.email, code);
+      const birth = pendingCode.birth;
+      setPendingCode(null);
+      await afterSignup(s, birth);
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resend = async () => {
+    if (!pendingCode) return;
+    try {
+      await commands.accountResendSignup(pendingCode.email);
+      toast("Mandamos um código novo. Confira também o spam.", "success");
+    } catch (e) {
+      toastError(e);
+    }
+  };
+
+  if (pendingCode) {
+    return (
+      <section className={cn("mx-auto max-w-md space-y-4", !bare && "rounded-2xl border border-border bg-card p-7 shadow-soft")}>
+        <h3 className="font-semibold">Confirme seu e-mail</h3>
+        <p className="text-sm text-muted-foreground">
+          Mandamos um código de 6 dígitos para <strong className="text-foreground">{pendingCode.email}</strong>. Digite aqui para terminar de criar a conta.
+        </p>
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (code.length === 6 && !busy) void confirmCode();
+          }}
+        >
+          <CodeInput value={code} onChange={setCode} disabled={busy} />
+          <Button type="submit" size="lg" className="h-10 w-full" disabled={busy || code.length !== 6}>
+            {busy ? <Loader2 className="animate-spin" /> : <UserPlus />} Confirmar e entrar
+          </Button>
+        </form>
+        <div className="flex justify-between text-xs text-muted-foreground">
+          <button type="button" className="hover:underline" disabled={busy} onClick={() => void resend()}>
+            Não chegou? Mandar de novo
+          </button>
+          <button type="button" className="hover:underline" disabled={busy} onClick={() => setPendingCode(null)}>
+            Voltar
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className={cn("space-y-6", !bare && "rounded-2xl border border-border bg-card p-7 shadow-soft")}>

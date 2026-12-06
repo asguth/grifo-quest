@@ -10,6 +10,8 @@ import { openLegal } from "@/lib/legal";
 import { trialLabel, useOffer } from "@/lib/plans";
 import { getPref, setPref } from "@/lib/prefs";
 import { warn } from "@/lib/utils";
+import { emit, useAppEvent } from "@/lib/bus";
+import { aiConsent, consentState, setAiConsent, type AiConsent } from "@/lib/consent";
 import { requestSettingsTab } from "./tabRequest";
 
 /**
@@ -25,6 +27,18 @@ export function CloudAiCard({ account }: { account: Account }) {
     commands.cloudAiInfo().then(setInfo, (e) => warn("preços da nuvem", e));
     void getPref("cloud_model").then((v) => setLevel(parseLevel(v)));
   }, []);
+
+  const [consent, setConsent] = useState<AiConsent | null>(null);
+  const [consentTick, setConsentTick] = useState(0);
+  useAppEvent("ai_consent_changed", () => setConsentTick((t) => t + 1));
+  useEffect(() => {
+    if (!account.signedIn) return;
+    aiConsent().then(setConsent, (e) => warn("permissão da IA na nuvem", e));
+  }, [account.signedIn, consentTick]);
+  const consentNow = consentState(consent);
+  const revoke = () => {
+    setAiConsent(false).then(setConsent, toastError);
+  };
 
   const choose = (l: CloudLevel) => {
     setLevel(l);
@@ -51,6 +65,24 @@ export function CloudAiCard({ account }: { account: Account }) {
           Política de privacidade
         </button>
       </p>
+      {consentNow === "pendente" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/40 p-3 text-sm">
+          <span>Sem a sua permissão, nada vai para a nuvem do Grifo.</span>
+          <Button size="sm" onClick={() => emit("ai_consent")}>
+            Ver e permitir
+          </Button>
+        </div>
+      )}
+      {consentNow === "ativo" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span>
+            Você permitiu o envio ao Google Gemini{consent?.em ? ` em ${new Date(consent.em).toLocaleDateString("pt-BR")}` : ""}.
+          </span>
+          <Button size="sm" variant="ghost" onClick={revoke}>
+            Retirar a permissão
+          </Button>
+        </div>
+      )}
       {!account.cloud && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-secondary/60 p-3 text-sm">
           <span>{offer ? `Toda conta pode ativar ${trialLabel(offer)}. Depois, é parte da assinatura.` : "Toda conta pode ativar um teste grátis. Depois, é parte da assinatura."}</span>

@@ -9,8 +9,10 @@ type AppEvents = {
   tour: undefined;
   /** Trocar a aba do Estudo (o mini-timer do menu pede "foco"). */
   studyTab: string;
-  /** Trocar a aba do Mundo (o widget da prova pede "exams"). */
+  /** Trocar a aba do Mundo. */
   worldTab: string;
+  /** Trocar a aba de Matérias (o widget da prova pede "provas"). */
+  subjectsTab: string;
   /** Ir para uma tela de qualquer lugar (ex.: "Ver resposta" no aviso do Tira-dúvidas). */
   navigate: string;
   /** Tema aplicado (cores, fonte, movimento). */
@@ -29,6 +31,10 @@ type AppEvents = {
   terms: undefined;
   /** Abrir os termos ou a privacidade no painel (`LegalHost`). */
   legal: "termos" | "privacidade";
+  /** Pedir a permissão da IA na nuvem (`AiConsentHost`). */
+  ai_consent: undefined;
+  /** A permissão da IA na nuvem mudou (Configurações → IA reconfere). */
+  ai_consent_changed: undefined;
 };
 
 type Name = keyof AppEvents;

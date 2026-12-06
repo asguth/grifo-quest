@@ -96,9 +96,11 @@ export function weekCompare(dias: Day[], key: Numeric): { last7: number; prev7: 
   return { last7, prev7, delta: prev7 > 0 ? (last7 - prev7) / prev7 : null };
 }
 
-/** "+12%", "−30%" ou "novo" (sem base de comparação). */
-export function deltaLabel(delta: number | null, hasNow: boolean): string {
+/** "+12%", "−30%" ou "novo" (sem base de comparação). Contagem com base pequena (`prev` < 5) vira
+ *  "antes N": "−100%" sobre 1 cadastro é alarme falso. */
+export function deltaLabel(delta: number | null, hasNow: boolean, prev?: number): string {
   if (delta === null) return hasNow ? "novo" : "—";
+  if (prev !== undefined && prev < 5) return `antes ${prev.toLocaleString("pt-BR")}`;
   const pct = Math.round(delta * 100);
   return `${pct > 0 ? "+" : pct < 0 ? "−" : ""}${Math.abs(pct)}%`;
 }

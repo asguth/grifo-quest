@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ago } from "@/lib/format";
 import { deletePost, deleteTopic, members, postsOf, reply, setTopicFlags, topic as loadTopic, type Mini } from "./api";
 import { Box, Composer, PersonLink, PersonPhoto, ReportButton, useAction, useLoad, type Open } from "./ui";
+import { confirmAction } from "@/components/ConfirmDialog";
 
 /** Um tópico do fórum com as respostas, em ordem. */
 export function TopicView({ id, me, open, back }: { id: string; me: string; open: Open; back: () => void }) {
@@ -52,7 +53,9 @@ export function TopicView({ id, me, open, back }: { id: string; me: string; open
               className="text-destructive"
               disabled={busy}
               onClick={() => {
-                if (window.confirm("Apagar este tópico com todas as respostas?")) void act(() => deleteTopic(id), "Tópico apagado").then((ok) => ok && back());
+                void confirmAction("Apagar este tópico com todas as respostas?").then((yes) => {
+                  if (yes) void act(() => deleteTopic(id), "Tópico apagado").then((ok) => ok && back());
+                });
               }}
             >
               <Trash2 /> Apagar tópico

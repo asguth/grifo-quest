@@ -67,8 +67,17 @@ export async function rest<T>(path: string, init: Init = {}): Promise<T> {
   return (text ? JSON.parse(text) : null) as T;
 }
 
+/** Erro de uma Edge Function: `message` = texto para a pessoa, `code` = o `erro` do servidor. */
+export class FunctionError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
 /** Chama uma Edge Function do Grifo Quest Cloud (`checkout`, `cancel`…). Erro do servidor vem como
- *  `{erro, mensagem}`: a mensagem vira o texto do erro. */
+ *  `{erro, mensagem}`: vira `FunctionError` (a mensagem é o texto do erro). */
 export async function callFunction<T>(name: string, body: unknown): Promise<T> {
   const a = await access();
   let res: Response;
@@ -89,8 +98,9 @@ export async function callFunction<T>(name: string, body: unknown): Promise<T> {
     // resposta sem JSON (gateway fora do ar)
   }
   if (!res.ok) {
-    const msg = data && typeof data === "object" && "mensagem" in data && typeof data.mensagem === "string" ? data.mensagem : `Nuvem (${res.status})`;
-    throw new Error(msg);
+    const obj = data && typeof data === "object" ? (data as { erro?: unknown; mensagem?: unknown }) : {};
+    const msg = typeof obj.mensagem === "string" ? obj.mensagem : `Nuvem (${res.status})`;
+    throw new FunctionError(typeof obj.erro === "string" ? obj.erro : `http_${res.status}`, msg);
   }
   return data as T;
 }

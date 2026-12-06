@@ -1,7 +1,7 @@
 import { emit } from "@/lib/bus";
 
 /** Abas do Mundo. */
-export type WorldTab = "news" | "contests" | "exams";
+export type WorldTab = "news" | "contests";
 
 // Fora do componente: o Início pede uma aba antes de a tela do Mundo (lazy) montar.
 let lastTab: WorldTab = "news";
@@ -12,7 +12,7 @@ export function setWorldTab(t: WorldTab) {
   lastTab = t;
 }
 
-/** Abre o Mundo já numa aba ("gerenciar" do widget da prova vai direto para Minhas provas). */
+/** Abre o Mundo já numa aba. */
 export function requestWorldTab(t: WorldTab) {
   lastTab = t;
   emit("worldTab", t);

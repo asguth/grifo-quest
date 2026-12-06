@@ -60,6 +60,30 @@ pub struct AccountStatus {
     pub signed_in: bool,
     pub email: Option<String>,
     pub user_id: Option<String>,
+    /// Cadastro feito, falta o código que chegou no e-mail (`account_verify_code`).
+    pub needs_code: bool,
+}
+
+/// Verificação em duas etapas (TOTP: Google Authenticator, Microsoft Authenticator, 2FAS…).
+#[derive(Debug, Clone, Serialize, specta::Type)]
+pub struct Security {
+    /// Tem um autenticador confirmado.
+    pub enrolled: bool,
+    pub factor_id: Option<String>,
+    /// Esta sessão já passou pelo código do autenticador (aal2).
+    pub verified: bool,
+    /// Tem autenticador mas esta sessão ainda não confirmou o código: o app pede antes de seguir.
+    pub needs_code: bool,
+}
+
+/// Autenticador novo esperando o primeiro código.
+#[derive(Debug, Clone, Serialize, specta::Type)]
+pub struct MfaEnrollment {
+    pub factor_id: String,
+    /// QR em SVG (data URI) para o app autenticador ler.
+    pub qr_svg: String,
+    /// O mesmo segredo para digitar à mão.
+    pub secret: String,
 }
 
 /// O que o front precisa para falar com a API (PostgREST) em nome da pessoa.
@@ -359,7 +383,7 @@ async fn refresh(saved: &Saved) -> AppResult<Session> {
 impl AccountState {
     pub async fn status(&self) -> AppResult<AccountStatus> {
         if !ENABLED {
-            return Ok(AccountStatus { available: false, signed_in: false, email: None, user_id: None });
+            return Ok(AccountStatus { available: false, signed_in: false, email: None, user_id: None, needs_code: false });
         }
         let saved = match self.0.lock().await.as_ref() {
             Some(s) => Some(s.saved.clone()),
@@ -370,6 +394,7 @@ impl AccountState {
             signed_in: saved.is_some(),
             email: saved.as_ref().map(|s| s.email.clone()),
             user_id: saved.map(|s| s.user_id),
+            needs_code: false,
         })
     }
 
@@ -387,16 +412,30 @@ impl AccountState {
         self.start(session_of(&v)?).await
     }
 
-    /// Criar conta com e-mail e senha, na hora (sem código no e-mail: o "Confirm email" do Supabase
-    /// fica desligado no beta). Se o servidor ainda pedir confirmação, avisa em vez de entrar.
+    /// Criar conta com e-mail e senha. Com "Confirm email" ligado no Supabase (o e-mail precisa ser da
+    /// pessoa), a conta nasce sem sessão e o servidor manda um código de 6 dígitos: `needs_code` = true e
+    /// o app pede o código (`verify`). Sem confirmação no servidor, entra na hora.
     pub async fn sign_up_password(&self, email: &str, password: &str) -> AppResult<AccountStatus> {
         let email = normalize_email(email)?;
         check_new_password(password)?;
         let v = auth_post("signup", json!({ "email": email, "password": password }), None).await?;
         if v.get("access_token").is_none() {
-            return Err(AppError::Invalid("Conta criada. Confirme pelo link que chegou no seu e-mail e depois entre com a senha.".into()));
+            return Ok(AccountStatus {
+                available: true,
+                signed_in: false,
+                email: Some(email),
+                user_id: None,
+                needs_code: true,
+            });
         }
         self.start(session_of(&v)?).await
+    }
+
+    /// Manda de novo o código de confirmação do cadastro.
+    pub async fn resend_signup(email: &str) -> AppResult<()> {
+        let email = normalize_email(email)?;
+        auth_post("resend", json!({ "type": "signup", "email": email }), None).await?;
+        Ok(())
     }
 
     /// Entrar com e-mail e senha.
@@ -500,6 +539,270 @@ impl AccountState {
             // sem internet a sessão expira sozinha no servidor; aqui ela some de qualquer jeito
             let _ = auth_post("logout?scope=local", Value::Null, Some(&s.access_token)).await;
         }
+        crate::ai::forget_available();
+        forget()
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Verificação em duas etapas (TOTP do Supabase Auth). Com autenticador confirmado, entrar com senha ou
+// Google dá uma sessão aal1; o app pede o código e troca por uma aal2 (o admin só abre com aal2).
+// ---------------------------------------------------------------------------------------------
+
+/// Uma claim do JWT de acesso (só leitura do payload; quem valida é o servidor).
+fn jwt_claim(token: &str, claim: &str) -> Option<String> {
+    use base64::Engine;
+    let payload = token.split('.').nth(1)?;
+    let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(payload.trim_end_matches('='))
+        .ok()?;
+    let v: Value = serde_json::from_slice(&bytes).ok()?;
+    v.get(claim).and_then(Value::as_str).map(str::to_string)
+}
+
+/// Pedido ao Auth com qualquer método (GET de usuário, DELETE de fator).
+async fn auth_call(
+    method: reqwest::Method,
+    path: &str,
+    body: Option<Value>,
+    bearer: &str,
+) -> AppResult<Value> {
+    configured()?;
+    let mut req = sys::http()
+        .request(method, format!("{URL}/auth/v1/{path}"))
+        .timeout(TIMEOUT)
+        .header("apikey", KEY)
+        .bearer_auth(bearer);
+    if let Some(b) = body {
+        req = req.json(&b);
+    }
+    let res = req
+        .send()
+        .await
+        .map_err(|e| AppError::Invalid(format!("Sem conexão com a nuvem: {e}")))?;
+    let status = res.status();
+    let text = res.text().await?;
+    if !status.is_success() {
+        return Err(mfa_error(status.as_u16(), &text));
+    }
+    Ok(if text.trim().is_empty() {
+        Value::Null
+    } else {
+        serde_json::from_str(&text)?
+    })
+}
+
+/// Erros do TOTP em português (os outros seguem `auth_error`).
+fn mfa_error(status: u16, body: &str) -> AppError {
+    let v: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+    let code = v
+        .get("error_code")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    match code {
+        "mfa_verification_failed" | "mfa_challenge_expired" => AppError::Invalid(
+            "Código errado ou vencido. Confira a hora do celular e tente o código novo.".into(),
+        ),
+        "insufficient_aal" => AppError::Invalid("Confirme o código do autenticador antes.".into()),
+        "mfa_totp_enroll_not_enabled" | "mfa_totp_verify_not_enabled" => {
+            AppError::Invalid("A verificação em duas etapas está desligada no servidor.".into())
+        }
+        "too_many_enrolled_mfa_factors" => AppError::Invalid(
+            "Já existe um autenticador nesta conta. Desative o antigo primeiro.".into(),
+        ),
+        _ => auth_error(status, body),
+    }
+}
+
+/// QR do `otpauth://` desenhado aqui, como SVG em base64: o `qr_code` do Supabase vem como SVG cru
+/// numa URL `data:` que o WebView não desenha.
+fn qr_data_uri(uri: &str) -> AppResult<String> {
+    use base64::Engine;
+    let code = qrcode::QrCode::new(uri.as_bytes()).map_err(|e| AppError::Invalid(format!("QR do autenticador: {e}")))?;
+    let svg = code.render::<qrcode::render::svg::Color<'_>>().min_dimensions(200, 200).quiet_zone(true).build();
+    Ok(format!("data:image/svg+xml;base64,{}", base64::engine::general_purpose::STANDARD.encode(svg)))
+}
+
+/// Fatores TOTP: (id, confirmado).
+fn totp_factors(user: &Value) -> Vec<(String, bool)> {
+    user.get("factors")
+        .and_then(Value::as_array)
+        .map(|fs| {
+            fs.iter()
+                .filter(|f| f.get("factor_type").and_then(Value::as_str) == Some("totp"))
+                .filter_map(|f| {
+                    Some((
+                        f.get("id")?.as_str()?.to_string(),
+                        f.get("status").and_then(Value::as_str) == Some("verified"),
+                    ))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn security_of(user: &Value, token: &str) -> Security {
+    let factor = totp_factors(user)
+        .into_iter()
+        .find(|(_, ok)| *ok)
+        .map(|(id, _)| id);
+    let verified = jwt_claim(token, "aal").as_deref() == Some("aal2");
+    Security {
+        enrolled: factor.is_some(),
+        needs_code: factor.is_some() && !verified,
+        factor_id: factor,
+        verified,
+    }
+}
+
+/// `{acao, …}` para a Edge Function `conta` (exportar dados, excluir conta).
+async fn conta_call(token: &str, body: Value) -> AppResult<Value> {
+    configured()?;
+    let res = sys::http()
+        .post(format!("{URL}/functions/v1/conta"))
+        .timeout(Duration::from_secs(90))
+        .header("apikey", KEY)
+        .bearer_auth(token)
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| AppError::Invalid(format!("Sem conexão com a nuvem: {e}")))?;
+    let status = res.status();
+    let text = res.text().await?;
+    let v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+    if !status.is_success() {
+        let msg = v
+            .get("mensagem")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .unwrap_or_else(|| {
+                format!(
+                    "Nuvem ({status}): {}",
+                    crate::domain::text::head(&text, 200)
+                )
+            });
+        return Err(AppError::Invalid(msg));
+    }
+    Ok(v)
+}
+
+impl AccountState {
+    /// Troca a sessão da memória e do cofre (depois do código do autenticador).
+    async fn replace(&self, s: Session) -> AppResult<()> {
+        store(&s.saved)?;
+        *self.0.lock().await = Some(s);
+        Ok(())
+    }
+
+    pub async fn security(&self) -> AppResult<Security> {
+        let a = self.access().await?;
+        let user = auth_call(reqwest::Method::GET, "user", None, &a.token).await?;
+        Ok(security_of(&user, &a.token))
+    }
+
+    /// Começa a ligar o autenticador: devolve o QR. Só vale depois do primeiro código (`mfa_verify`).
+    pub async fn mfa_enroll(&self) -> AppResult<MfaEnrollment> {
+        let a = self.access().await?;
+        let user = auth_call(reqwest::Method::GET, "user", None, &a.token).await?;
+        // tentativa anterior abandonada (QR que nunca recebeu código) atrapalha a nova
+        for (id, ok) in totp_factors(&user) {
+            if !ok {
+                let _ = auth_call(
+                    reqwest::Method::DELETE,
+                    &format!("factors/{id}"),
+                    None,
+                    &a.token,
+                )
+                .await;
+            }
+        }
+        let v = auth_call(
+            reqwest::Method::POST,
+            "factors",
+            Some(json!({ "factor_type": "totp", "issuer": "Grifo Quest", "friendly_name": format!("Grifo Quest {}", now()) })),
+            &a.token,
+        )
+        .await?;
+        let s = |p: &str| v.pointer(p).and_then(Value::as_str).map(str::to_string);
+        let bad = || AppError::Invalid("Resposta inesperada ao ligar o autenticador.".into());
+        Ok(MfaEnrollment {
+            factor_id: s("/id").ok_or_else(bad)?,
+            qr_svg: qr_data_uri(&s("/totp/uri").ok_or_else(bad)?)?,
+            secret: s("/totp/secret").ok_or_else(bad)?,
+        })
+    }
+
+    /// Confere o código de 6 dígitos (ao ligar ou ao entrar) e passa a sessão para aal2.
+    pub async fn mfa_verify(&self, factor_id: &str, code: &str) -> AppResult<Security> {
+        let code: String = code.chars().filter(char::is_ascii_digit).collect();
+        if code.len() != 6 {
+            return Err(AppError::Invalid(
+                "O código do autenticador tem 6 dígitos.".into(),
+            ));
+        }
+        if !factor_id.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
+            return Err(AppError::Invalid("Autenticador inválido.".into()));
+        }
+        let a = self.access().await?;
+        let ch = auth_call(
+            reqwest::Method::POST,
+            &format!("factors/{factor_id}/challenge"),
+            Some(json!({})),
+            &a.token,
+        )
+        .await?;
+        let challenge = ch
+            .get("id")
+            .and_then(Value::as_str)
+            .ok_or_else(|| AppError::Invalid("Resposta inesperada do autenticador.".into()))?;
+        let v = auth_call(
+            reqwest::Method::POST,
+            &format!("factors/{factor_id}/verify"),
+            Some(json!({ "challenge_id": challenge, "code": code })),
+            &a.token,
+        )
+        .await?;
+        let s = session_of(&v)?;
+        let token = s.access_token.clone();
+        self.replace(s).await?;
+        let user = auth_call(reqwest::Method::GET, "user", None, &token).await?;
+        Ok(security_of(&user, &token))
+    }
+
+    /// Desliga o autenticador (pede a sessão aal2: o código já confirmado nesta sessão).
+    pub async fn mfa_disable(&self, factor_id: &str) -> AppResult<Security> {
+        if !factor_id.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
+            return Err(AppError::Invalid("Autenticador inválido.".into()));
+        }
+        let a = self.access().await?;
+        auth_call(
+            reqwest::Method::DELETE,
+            &format!("factors/{factor_id}"),
+            None,
+            &a.token,
+        )
+        .await?;
+        // a sessão antiga ainda diz aal2: renova para refletir
+        let saved = self.0.lock().await.as_ref().map(|s| s.saved.clone());
+        if let Some(saved) = saved {
+            let s = refresh(&saved).await?;
+            *self.0.lock().await = Some(s);
+        }
+        self.security().await
+    }
+
+    /// Tudo o que a nuvem guarda da pessoa, em JSON (LGPD art. 18, II e V).
+    pub async fn export_data(&self) -> AppResult<Value> {
+        let a = self.access().await?;
+        conta_call(&a.token, json!({ "acao": "exportar" })).await
+    }
+
+    /// Exclui a conta na nuvem (assinatura cancelada, arquivos e dados apagados) e sai neste PC.
+    /// Os estudos no PC (`grifo.db`) continuam: são da pessoa.
+    pub async fn delete_account(&self, confirm: &str) -> AppResult<()> {
+        let a = self.access().await?;
+        conta_call(&a.token, json!({ "acao": "excluir", "confirmar": confirm })).await?;
+        *self.0.lock().await = None;
         crate::ai::forget_available();
         forget()
     }
@@ -656,6 +959,49 @@ pub fn spawn_presence(app: tauri::AppHandle) {
             tokio::time::sleep(Duration::from_secs(6 * 3600)).await;
         }
     });
+}
+
+#[cfg(test)]
+mod mfa_tests {
+    use super::*;
+    use base64::Engine;
+
+    fn token(aal: &str) -> String {
+        let p = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .encode(format!("{{\"sub\":\"u\",\"aal\":\"{aal}\"}}"));
+        format!("h.{p}.s")
+    }
+
+    #[test]
+    fn qr_is_base64_svg() {
+        use base64::Engine;
+        let uri = qr_data_uri("otpauth://totp/Grifo%20Quest:a@b.com?secret=ZPGTEJAGDN6ZWS3F&issuer=Grifo%20Quest").expect("qr");
+        let b64 = uri.strip_prefix("data:image/svg+xml;base64,").expect("prefixo");
+        let svg = String::from_utf8(base64::engine::general_purpose::STANDARD.decode(b64).expect("base64")).expect("utf8");
+        assert!(svg.contains("<svg") && svg.contains("</svg>"));
+    }
+
+    #[test]
+    fn aal_from_jwt() {
+        assert_eq!(jwt_claim(&token("aal2"), "aal").as_deref(), Some("aal2"));
+        assert_eq!(jwt_claim("lixo", "aal"), None);
+    }
+
+    #[test]
+    fn security_needs_code_only_with_verified_factor_on_aal1() {
+        let user = json!({ "factors": [
+            { "id": "f-old", "factor_type": "totp", "status": "unverified" },
+            { "id": "f-1", "factor_type": "totp", "status": "verified" },
+            { "id": "p-1", "factor_type": "phone", "status": "verified" }
+        ] });
+        let s = security_of(&user, &token("aal1"));
+        assert!(s.enrolled && s.needs_code && !s.verified);
+        assert_eq!(s.factor_id.as_deref(), Some("f-1"));
+        let s = security_of(&user, &token("aal2"));
+        assert!(s.enrolled && !s.needs_code && s.verified);
+        let none = security_of(&json!({ "factors": [] }), &token("aal1"));
+        assert!(!none.enrolled && !none.needs_code);
+    }
 }
 
 #[cfg(test)]

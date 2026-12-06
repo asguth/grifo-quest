@@ -5,7 +5,7 @@
 import type { CloudLevel, Route } from "@/lib/bindings";
 
 /** O que o botão do aviso faz. */
-export type NoticeAction = "conta" | "economico" | "termos" | "entrar" | "teste";
+export type NoticeAction = "conta" | "economico" | "termos" | "entrar" | "teste" | "consentimento";
 
 export type Notice = { text: string; action: { kind: NoticeAction; label: string } | null };
 
@@ -24,6 +24,8 @@ export function cloudNotice(code: string, level: CloudLevel, message: string): N
       return { text: message, action: { kind: "entrar", label: "Entrar" } };
     case "termos_pendentes":
       return { text: message, action: { kind: "termos", label: "Ler e aceitar" } };
+    case "consentimento_pendente":
+      return { text: message, action: { kind: "consentimento", label: "Ver e permitir" } };
     default:
       return { text: message, action: null };
   }

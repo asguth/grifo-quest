@@ -104,9 +104,10 @@ export function UsersTab() {
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-sm">
+        {/* recuo nas pontas: o destaque da linha (hover) não encosta na foto nem no texto */}
+        <table className="w-full min-w-[760px] border-separate border-spacing-x-0 border-spacing-y-1 text-sm [&_td:first-child]:pl-3 [&_td:last-child]:pr-3 [&_th:first-child]:pl-3 [&_th:last-child]:pr-3">
           <thead>
-            <tr className="border-b border-border text-left text-xs text-muted-foreground">
+            <tr className="text-left text-xs text-muted-foreground [&>th]:border-b [&>th]:border-border">
               <th className="py-2 pr-3 font-medium">Pessoa</th>
               <th className="py-2 pr-3 font-medium">E-mail</th>
               <th className="py-2 pr-3 font-medium">Situação</th>
@@ -119,7 +120,12 @@ export function UsersTab() {
             {data?.usuarios.map((u) => {
               const s = userSituation(u);
               return (
-                <tr key={u.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/40">
+                <tr
+                  key={u.id}
+                  // fundo nas células (a linha não aceita borda arredondada; `border-separate` porque no `collapse` o raio é ignorado).
+                  // Sem divisória: o espaço de 4 px entre linhas separa, e o destaque não encosta no cabeçalho.: pontas arredondadas como o resto do app
+                  className="[&>td]:transition-colors hover:[&>td]:bg-secondary/40 [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg"
+                >
                   <td className="py-2 pr-3">
                     <div className="flex items-center gap-2.5">
                       <PersonPhoto p={{ id: u.id, display_name: u.display_name ?? u.email ?? "?", photo_url: u.photo_url }} size={30} />
