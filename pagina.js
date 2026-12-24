@@ -85,7 +85,7 @@
     escudos();
     nuvem();
     cafe();
-    coruja(soltar);
+    piscar();
     return () => {
       document.documentElement.classList.remove("anima");
       for (const f of soltar) f();
@@ -101,7 +101,7 @@
     soltar.push(() => titulo.revert());
     gsap.from(".abertura p", { opacity: 0, y: 18, duration: 0.9, delay: 0.35, stagger: 0.1, ease: "expo.out" });
     gsap.from(".peca div", { scale: 0.7, opacity: 0, duration: 1.3, delay: 0.2, stagger: 0.1, ease: "expo.out" });
-    gsap.from(".janela .coruja", { yPercent: 100, duration: 0.7, delay: 1, ease: "back.out(1.6)" });
+    gsap.from(".janela .grifo", { yPercent: 100, duration: 0.7, delay: 1, ease: "back.out(1.6)" });
 
     const subir = () => -($(".janela").offsetTop - Math.max(150, (innerHeight - $(".janela").offsetHeight) / 2 + 40));
     const tl = gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: ".ceu", start: "top top", end: "bottom bottom", scrub: 0.6, invalidateOnRefresh: true } });
@@ -181,7 +181,7 @@
     gsap.from(".escudos svg", { scale: 0, opacity: 0, duration: 0.5, ease: "back.out(1.8)", stagger: { amount: 1.3, grid: "auto", from: "center" }, scrollTrigger: { trigger: ".escudos", start: "top 78%", once: true } });
   }
 
-  /** A nuvem traz o Grifinho para cima e os ganhos aparecem; a cópia dos estudos viaja de um PC ao outro. */
+  /** A nuvem traz o grifo para cima e os ganhos aparecem; a cópia dos estudos viaja de um PC ao outro. */
   function nuvem() {
     gsap.from(".voando", { y: 170, opacity: 0, duration: 1.3, ease: "expo.out", scrollTrigger: { trigger: ".nuvem-topo", start: "top 72%", once: true } });
     gsap.from(".ganhos article", { y: 70, opacity: 0, duration: 0.9, stagger: 0.12, ease: "expo.out", scrollTrigger: { trigger: ".ganhos", start: "top 80%", once: true } });
@@ -194,21 +194,18 @@
     ScrollTrigger.create({ trigger: ".nuvem", start: "top bottom", end: "bottom top", onToggle: (t) => voltas.forEach((a) => a.paused(!t.isActive)) });
   }
 
-  /** O Grifinho leva a caneca ao bico, fecha os olhos, engole e devolve à mesa. Em degraus, como pixel; para fora da tela. */
+  /** O grifo leva a caneca ao bico, fecha os olhos, engole e devolve à mesa. Em degraus, como pixel; para fora da tela. */
   function cafe() {
     const s = (q) => `.tomando ${q}`;
     const passo = "steps(6)";
-    gsap.set(s(".pupilas"), { x: 1, y: 1 });
     const gole = gsap.timeline({ repeat: -1, repeatDelay: 1.6, paused: true })
       .to(s(".caneca"), { x: -7, y: -1, duration: 0.6, ease: passo }, 0.6)
-      .to(s(".pupilas"), { x: 0, duration: 0.01 }, 0.9)
       .set(s(".sono"), { opacity: 1 }, 1.2)
       .to(s(".caneca"), { rotation: -38, transformOrigin: "20% 10%", duration: 0.3, ease: "steps(3)" }, 1.2)
       .to(s(".corpo"), { y: 0.5, duration: 0.18, ease: "steps(1)", yoyo: true, repeat: 5 }, 1.5)
       .to(s(".caneca"), { rotation: 0, duration: 0.3, ease: "steps(3)" }, 2.7)
       .to(s(".caneca"), { x: 0, y: 0, duration: 0.6, ease: passo }, 3)
-      .set(s(".sono"), { opacity: 0 }, 3.7)
-      .set(s(".pupilas"), { x: 1 }, 3.7);
+      .set(s(".sono"), { opacity: 0 }, 3.7);
     const fumaca = $$(s(".fumaca path")).map((p, i) => gsap.fromTo(p, { y: 1.5 }, { y: -2.5, duration: 1.8, delay: i * 0.6, ease: "steps(8)", repeat: -1, paused: true }));
     gsap.set(s(".fumaca"), { opacity: 1 });
     // a fumaça some enquanto a caneca está no bico
@@ -216,19 +213,8 @@
     ScrollTrigger.create({ trigger: ".nota-dev", start: "top bottom", end: "bottom top", onToggle: (t) => [gole, ...fumaca].forEach((a) => a.paused(!t.isActive)) });
   }
 
-  /** A coruja pisca e olha para o cursor. */
-  function coruja(soltar) {
-    gsap.timeline({ repeat: -1, repeatDelay: 3.4, delay: 2 }).set(".coruja .palpebra", { opacity: 1 }).set(".coruja .palpebra", { opacity: 0 }, 0.13);
-    if (!matchMedia("(pointer: fine)").matches) return;
-    const olhos = $$(".coruja").map((c) => [c, $(".pupilas", c)]);
-    const olhar = (e) => {
-      for (const [c, p] of olhos) {
-        const b = c.getBoundingClientRect();
-        const lado = (d) => (Math.abs(d) < b.width * 0.4 ? 0 : Math.sign(d));
-        p.setAttribute("transform", `translate(${lado(e.clientX - b.x - b.width / 2)} ${lado(e.clientY - b.y - b.height * 0.35)})`);
-      }
-    };
-    addEventListener("pointermove", olhar, { passive: true });
-    soltar.push(() => removeEventListener("pointermove", olhar));
+  /** O grifo pisca. */
+  function piscar() {
+    gsap.timeline({ repeat: -1, repeatDelay: 3.4, delay: 2 }).set(".grifo .palpebra", { opacity: 1 }).set(".grifo .palpebra", { opacity: 0 }, 0.13);
   }
 })();

@@ -11,15 +11,17 @@
 <body class="plain">
 <header class="topo"><nav aria-label="Principal"><a class="marca" href="/">Grifo Quest</a></nav></header>
 <main class="legal"><h1>Política de Privacidade do Grifo Quest</h1>
-<p>Versão <strong>2026-12-22</strong> · em vigor a partir de 22 de dezembro de 2026</p>
+<p>Versão <strong>2026-12-23</strong> · em vigor a partir de 23 de dezembro de 2026</p>
 <h2>1. Controlador e contato</h2>
 <p><strong>Alberto Guth</strong>, pessoa física (marca GT Design), que também responde como encarregado de dados.
 Canal para qualquer pedido sobre os seus dados: <strong><a href="mailto:contato@grifoquest.com.br">contato@grifoquest.com.br</a></strong>.</p>
 <h2>2. O resumo</h2>
 <ul>
-<li><strong>Sem conta, nada sai do seu PC.</strong> Seus estudos ficam no arquivo <code>grifo.db</code> no seu computador.</li>
-<li>A conta é opcional. Com ela, só vai para a nuvem o que está descrito abaixo.</li>
-<li>Não vendemos dados. Não usamos anúncios. O app não tem telemetria ligada por padrão.</li>
+<li>O app pede uma conta. <strong>Seus estudos ficam em Documentos → Grifo Quest, no seu PC, e uma cópia fica
+guardada na sua conta</strong>, para você continuar em outro computador. Só você tem acesso a ela no app.</li>
+<li>Só vai para a nuvem o que está descrito abaixo.</li>
+<li>Não vendemos dados. Não usamos anúncios. O app não conta como você o usa,
+a não ser que você aceite ajudar (seção 3); dá para desligar quando quiser.</li>
 </ul>
 <h2>3. O que tratamos, por quê e com que base legal</h2>
 <div class="table"><table>
@@ -36,13 +38,18 @@ Canal para qualquer pedido sobre os seus dados: <strong><a href="mailto:contato@
 <td>Execução de contrato</td>
 </tr>
 <tr>
-<td>Perfil da comunidade (nome, @, foto, capa, bio, cargo), publicações, comentários, mensagens privadas, amizades, comunidades</td>
+<td>Perfil da comunidade (nome, @, foto, bio, cargo), publicações, comentários, recados, amizades, comunidades que você cria (com foto e capa)</td>
 <td>Funcionar a comunidade</td>
 <td>Execução de contrato</td>
 </tr>
 <tr>
 <td>Prova e cargo que você estuda, nível, XP e sequência no perfil</td>
 <td>Mostrar no perfil <strong>só se você ligar</strong> &quot;mostrar minha prova&quot; e &quot;mostrar estatísticas&quot;</td>
+<td>Execução de contrato (você escolhe)</td>
+</tr>
+<tr>
+<td>O desenho do seu grifo no perfil</td>
+<td>Mostrar o seu grifo para a comunidade <strong>só se você ligar</strong> &quot;mostrar meu grifo&quot;</td>
 <td>Execução de contrato (você escolhe)</td>
 </tr>
 <tr>
@@ -71,9 +78,24 @@ Canal para qualquer pedido sobre os seus dados: <strong><a href="mailto:contato@
 <td>Execução de contrato; legítimo interesse</td>
 </tr>
 <tr>
-<td>Texto enviado à IA na nuvem (pedido do app com o tópico, a questão, a sua dúvida, a sua fala na sala de aula)</td>
+<td>Texto enviado à IA na nuvem (pedido do app com o tópico, a questão, a sua dúvida, a sua redação, a sua fala na sala de aula)</td>
 <td>Gerar a resposta</td>
 <td>Execução de contrato; <strong>consentimento</strong> para o envio ao nível gratuito do Google Gemini (seção 4)</td>
+</tr>
+<tr>
+<td>Pepitas (as moedinhas da loja), acessórios e visual do seu grifo; o total de XP usado para calcular as pepitas</td>
+<td>Funcionar a loja do grifo</td>
+<td>Execução de contrato</td>
+</tr>
+<tr>
+<td>Análise de uso: por dia, quantas vezes você abriu cada tela e usou cada recurso. <strong>Nunca</strong> o que você estuda, responde ou escreve</td>
+<td>Saber o que melhorar no app; o painel mostra só somas, sem dizer quem fez o quê</td>
+<td><strong>Consentimento</strong>: o app pergunta uma vez, depois do cadastro e do aceite dos termos, e só conta se você disser sim</td>
+</tr>
+<tr>
+<td>Mudança de plano feita pela nossa equipe (plano, dias, motivo, data)</td>
+<td>Atender você e registrar o que foi feito</td>
+<td>Execução de contrato; legítimo interesse</td>
 </tr>
 <tr>
 <td>Registro das suas permissões (dada ou retirada, versão, data)</td>
@@ -81,8 +103,8 @@ Canal para qualquer pedido sobre os seus dados: <strong><a href="mailto:contato@
 <td>Obrigação legal (art. 8º, §2º)</td>
 </tr>
 <tr>
-<td>Backup do banco de estudos (arquivo comprimido) + nome do PC, versão do app, tamanho</td>
-<td>Guardar e restaurar seus estudos</td>
+<td>Cópia do banco de estudos (arquivo comprimido) + nome do PC, versão do app, tamanho</td>
+<td>Guardar seus estudos na conta e levar para outro PC</td>
 <td>Execução de contrato</td>
 </tr>
 <tr>
@@ -138,7 +160,7 @@ Canal para qualquer pedido sobre os seus dados: <strong><a href="mailto:contato@
 </tr>
 <tr>
 <td><strong>Brevo</strong></td>
-<td>Seu e-mail e o texto dos e-mails que enviamos (código de confirmação, avisos de assinatura e de backup)</td>
+<td>Seu e-mail e o texto dos e-mails que enviamos (código de confirmação, avisos de assinatura)</td>
 <td>União Europeia</td>
 </tr>
 </tbody></table></div>
@@ -156,21 +178,24 @@ quanto deu. Quando passarmos ao nível pago, este aviso muda e você é avisado 
 <p>Transferência internacional (Supabase, Google, Brevo): feita para executar o contrato com você, com
 garantias contratuais dos fornecedores (LGPD, art. 33, II e V) e, para o nível gratuito do Gemini, com
 o seu consentimento específico (art. 33, VIII).</p>
-<p><strong>Fotos e capas</strong> da comunidade ficam num endereço público (quem tiver o link abre a imagem), como em
+<p><strong>Fotos</strong> do perfil e <strong>fotos e capas</strong> das comunidades ficam num endereço público (quem tiver o link abre a imagem), como em
 qualquer rede social. Não envie foto que você não queira pública.</p>
 <p>As IAs que <strong>você</strong> conecta (Claude, ChatGPT, Gemini, Grok ou uma chave de API sua) falam direto
 do seu PC com elas, sem passar pelo Grifo Quest: valem os termos de cada uma. No Gemini pela conta Google,
 o Google pode usar o texto e as respostas para melhorar os produtos dele.</p>
+<p>Para buscar notícias, abrir links e baixar ferramentas (transcrição e leitura em voz alta, programas das IAs que
+você conecta), o app acessa do seu PC os sites de origem, como um navegador faria: eles veem o seu endereço IP,
+nada sobre os seus estudos.</p>
 <p>Para avisar quando uma lei do seu edital muda, o app abre do seu PC a página pública dessa lei no site do
 Planalto (planalto.gov.br), como um navegador faria. Nada sobre você é enviado.</p>
-<h2>5. Backup na nuvem</h2>
+<h2>5. Seus estudos na conta</h2>
 <ul>
-<li><strong>O que vai:</strong> o banco de estudos inteiro, comprimido. <strong>Não vão:</strong> apostilas geradas, modelos de
-voz, programas baixados e backups locais.</li>
-<li><strong>Quanto fica:</strong> as 5 cópias mais recentes. Depois que a assinatura termina, os backups ficam <strong>30
-dias</strong> (você pode restaurar nesse prazo) e então são <strong>apagados</strong>. Avisamos por e-mail no fim da
-assinatura e 7 dias antes de apagar.</li>
-<li><strong>Como apagar antes:</strong> Configurações → Sistema → Seus dados → apagar cada backup; ao excluir a conta, todos vão
+<li><strong>Quando vai:</strong> sozinho, poucos minutos depois de cada mudança e ao fechar o app, em toda conta.</li>
+<li><strong>O que vai:</strong> o banco de estudos inteiro, comprimido (com os textos das apostilas geradas). <strong>Não vão:</strong> os arquivos das
+apostilas, as imagens e os sons dos baralhos que você importa do Anki, modelos de voz, programas baixados e
+backups locais.</li>
+<li><strong>Quanto fica:</strong> as 5 cópias mais recentes, enquanto a conta existir, com ou sem assinatura.</li>
+<li><strong>Como apagar antes:</strong> Configurações → Dados → Na sua conta → Ver cópias; ao excluir a conta, todos vão
 embora na hora.</li>
 </ul>
 <h2>6. Por quanto tempo guardamos</h2>
@@ -183,6 +208,7 @@ com a conta</strong> depois que ela é excluída.</li>
 <li>Uso da IA (tarefa, modelo, custo): <strong>2 anos</strong>. Texto dos pedidos à IA: não guardamos o pedido; a
 resposta fica no servidor por até <strong>1 dia</strong> (para devolver a mesma resposta se o app repetir o
 pedido) e depois é apagada.</li>
+<li>Análise de uso: <strong>1 ano</strong>. Se você retirar a permissão, tudo o que foi contado é apagado <strong>na hora</strong>.</li>
 <li>Notificações da comunidade e contagem de avisos vistos: <strong>6 meses</strong>.</li>
 <li>Pedidos de ajuda e denúncias resolvidos, motivo escrito do cancelamento, eventos de pagamento
 recebidos do Mercado Pago e registro de e-mails enviados: <strong>1 ano</strong>.</li>
@@ -199,7 +225,7 @@ permissões substituídas: <strong>5 anos</strong>, para provar que atendemos o 
 exclusão, portabilidade, informação sobre compartilhamento, e revogar consentimentos (LGPD, art. 18).
 <strong>Direto no app</strong>, em Configurações → Conta → Meus dados: <strong>baixar meus dados</strong> (arquivo JSON com tudo
 o que a nuvem guarda de você), <strong>corrigir cadastro</strong> e <strong>excluir conta</strong>; a permissão da IA na nuvem se
-retira em Configurações → IA. Para o resto, ou se preferir, escreva para
+retira em Configurações → IA, e a da análise de uso em Configurações → Conta → Meus dados. Para o resto, ou se preferir, escreva para
 <strong><a href="mailto:contato@grifoquest.com.br">contato@grifoquest.com.br</a></strong>. Respondemos em até <strong>2 dias úteis</strong> e atendemos no prazo legal.
 Você também pode reclamar à ANPD (<a href="http://www.gov.br/anpd">www.gov.br/anpd</a>).</p>
 <h2>8. Segurança</h2>
